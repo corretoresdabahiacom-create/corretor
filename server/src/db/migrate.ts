@@ -6,7 +6,7 @@ import { pool } from './pool.js';
 
 export type Migration = { name: string; sql: string };
 
-// Trava transacional (funciona também com o pooler do Neon): duas instâncias subindo juntas nunca aplicam a mesma migração.
+// Trava transacional (funciona também com o pooler do Supabase/Neon): duas instâncias subindo juntas nunca aplicam a mesma migração.
 const LOCK_KEY = 4815162342;
 
 /** Aplica, em ordem, as migrações ainda não registradas. Cada uma roda numa transação própria. */

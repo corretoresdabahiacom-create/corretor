@@ -43,11 +43,11 @@ const DEV_PUBLIC_ORIGIN = 'http://localhost:5173';
 export function productionProblems(): string[] {
   if (!config.isProd) return [];
   const problems: string[] = [];
-  if (config.databaseUrl === DEV_DATABASE_URL) problems.push('DATABASE_URL não definida (connection string do Neon, com ?sslmode=require)');
+  if (config.databaseUrl === DEV_DATABASE_URL) problems.push('DATABASE_URL não definida (connection string do Supabase (pooler, porta 6543), com ?sslmode=no-verify)');
   else {
     if (config.databaseUrl.includes('imobflow_dev')) problems.push('DATABASE_URL usa a senha de desenvolvimento');
-    if (!/@(127\.0\.0\.1|localhost|\[::1\])[:/]/.test(config.databaseUrl) && !/sslmode=(require|verify-full|verify-ca)/.test(config.databaseUrl))
-      problems.push('DATABASE_URL remota (ex.: Neon) deve terminar com ?sslmode=require');
+    if (!/@(127\.0\.0\.1|localhost|\[::1\])[:/]/.test(config.databaseUrl) && !/sslmode=(require|no-verify|verify-full|verify-ca)/.test(config.databaseUrl))
+      problems.push('DATABASE_URL remota (ex.: Supabase) deve conter ?sslmode=no-verify (ou require)');
   }
   if (!config.formSecret) problems.push('FORM_SECRET não definido (texto aleatório com 24+ caracteres)');
   else if (config.formSecret.length < 24) problems.push('FORM_SECRET muito curto (mínimo 24 caracteres)');

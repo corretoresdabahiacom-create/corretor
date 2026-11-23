@@ -89,7 +89,7 @@ Sync Google Agenda com escrita (OAuth); plano pago e cobrança; integração com
 
 ## Fase 14 — vídeo enviado como arquivo
 - MP4 (H.264) ou WebM até 30 MB (`MAX_VIDEO_MB`), 3 por imóvel e 150 MB por imobiliária (`MAX_ORG_VIDEO_MB`); tipo conferido pelo conteúdo; entrega com Range (206/416) para tocar e avançar; público só se marcado e com o imóvel publicado; exibido na página do imóvel.
-- **Não há conversão/compressão**: se o codec não for compatível com o navegador, o vídeo não toca. No Postgres/Neon free o espaço é pequeno (~0,5 GB no total): vídeos longos devem ir por link YouTube/Vimeo.
+- **Não há conversão/compressão**: se o codec não for compatível com o navegador, o vídeo não toca. No Postgres/Supabase free o espaço é pequeno (~0,5 GB no total): vídeos longos devem ir por link YouTube/Vimeo.
 - Testes: `phase14.test.ts` (7) + leitura de trecho no driver de banco. Não testado: reprodução em aparelhos reais.
 
 Suíte total: 87 testes passando (Postgres 16 local), typecheck e build ok.
@@ -126,7 +126,7 @@ Suíte total: 87 testes passando (Postgres 16 local), typecheck e build ok.
 **Trocar senha (logado):** Minha conta → Trocar senha (`POST /api/auth/password`): pede a atual, valida a nova, mantém a sessão atual e desconecta os outros aparelhos; auditado. Antes só existia "esqueci minha senha" (que depende de e-mail configurado).
 
 **Verificação:** 107 testes (novos: `worker.test.ts` 15, `simulator.test.ts` 4), typecheck, build, bundle do Worker; no `wrangler dev`: página de configuração incompleta, migração automática num banco vazio, cadastro/login e mensagem de senha antiga; simulador conferido no Chromium (celular).
-**Não testado:** o Worker real na Cloudflare (o ambiente daqui não alcança workers.dev), CPU real do login no plano gratuito, Neon acessado de dentro da Cloudflare.
+**Não testado:** o Worker real na Cloudflare (o ambiente daqui não alcança workers.dev), CPU real do login no plano gratuito, Supabase (pooler) acessado de dentro da Cloudflare.
 
 
 ## Fase 18 — reajuste automático por índice oficial (IGP-M, IPCA, INPC, IGP-DI)

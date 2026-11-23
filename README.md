@@ -24,4 +24,4 @@ Não há segredos no código. Este projeto **não afirma conformidade legal** (L
 pg_dump -Fc -h HOST -U imobflow imobflow > backup-$(date +%F).dump
 pg_restore -c -d imobflow backup.dump        # teste a restauração periodicamente
 ```
-Produção: Cloudflare Workers (plano gratuito) + Neon, publicado a cada push em `main` — ver docs/DEPLOY.md.
+Produção: Cloudflare Workers (plano gratuito) + Supabase (Postgres), publicado a cada push em `main` — ver docs/DEPLOY.md.
