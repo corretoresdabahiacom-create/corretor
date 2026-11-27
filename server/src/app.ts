@@ -13,6 +13,7 @@ import { fileRoutes } from './routes/files.js';
 import { portalRoutes } from './routes/portal.js';
 import { calendarRoutes } from './routes/calendar.js';
 import { vitrineRoutes } from './routes/vitrine.js';
+import { cardDigitalRoutes } from './routes/cardDigital.js';
 import { seoRoutes } from './routes/seo.js';
 import { contractRoutes } from './routes/contracts.js';
 import { contractFinanceRoutes } from './routes/contractFinance.js';
@@ -70,6 +71,7 @@ export async function buildApp(opts: { logger?: boolean; rateLimit?: boolean } =
   await app.register(portalRoutes);
   await app.register(calendarRoutes);
   await app.register(vitrineRoutes);
+  await app.register(cardDigitalRoutes);
   await app.register(seoRoutes);
   if (config.webDist) {
     const { staticFallback } = await import('./http/static.js');

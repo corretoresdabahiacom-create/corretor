@@ -165,3 +165,9 @@ Suíte total: 87 testes passando (Postgres 16 local), typecheck e build ok.
 - **Google Agenda:** já funciona por link de assinatura (iCal, somente leitura) em Agenda; o calendário de temporada também gera link iCal. **Google Drive e sincronização em dois sentidos com o Calendar NÃO foram feitos:** exigem um app OAuth do Google (client id/secret e aprovação de escopos) que só o dono da conta pode criar.
 - **Não testado em navegador real:** o JavaScript dos botões ♥/⇄ (só teste de sintaxe e de HTML gerado); testar em celular antes de divulgar.
 - Testes: `phase22.test.ts` (9). Total: 144.
+
+## Fase 24 — cartão digital (foto e redes sociais)
+- Cada usuário tem uma página pública `/c/<slug-da-imobiliária>/<id-do-usuário>` (sem indexação em buscadores): foto redonda, ícones clicáveis (ligar, WhatsApp, e-mail, Instagram, site, Facebook, LinkedIn, YouTube, TikTok, X, Telegram), "Salvar contato" (vCard) e "Ver imóveis". É o link que se envia por WhatsApp ou qualquer meio; o editor do cartão (Vitrine → Meu cartão de visita) tem copiar link e compartilhar.
+- Foto do corretor: `POST/DELETE /api/card/photo` (tabela `user_photos`, migração 019). Aparece também no cartão em imagem, junto com uma linha de ícones das redes (na imagem os ícones não são clicáveis; na página digital são).
+- Links das redes são validados (https e domínio da própria rede; "site" aceita qualquer domínio).
+- Limite: o cartão em imagem (PNG) só é gerado no servidor Node; no Worker da Cloudflare (sem `sharp`) a rota devolve SVG.

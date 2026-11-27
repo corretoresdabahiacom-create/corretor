@@ -1,7 +1,7 @@
 import QRCode from 'qrcode';
 import { escXml, onColor, type Brand } from './brand.js';
 
-export interface CardData { orgName: string; brand: Brand; logo?: string | null; name: string; title?: string; phone?: string; whatsapp?: string; email?: string; creci?: string; url: string; services?: string[]; headline?: 'imobiliaria' | 'corretor' }
+export interface CardData { photo?: string | null; socials?: { kind: string; url: string }[]; orgName: string; brand: Brand; logo?: string | null; name: string; title?: string; phone?: string; whatsapp?: string; email?: string; creci?: string; url: string; services?: string[]; headline?: 'imobiliaria' | 'corretor' }
 const W = 1063, H = 591; // 90 x 50 mm a 300 dpi
 const FONT = "font-family=\"Inter, -apple-system, 'SF Pro Display', 'Helvetica Neue', 'DejaVu Sans', Arial, sans-serif\"";
 const fit = (s: string, max: number) => (s.length > max ? s.slice(0, max - 1) + '…' : s);
@@ -10,7 +10,7 @@ const size = (s: string, base: number, ok: number) => (s.length <= ok ? base : M
 // ---------- utilidades ----------
 const hx = (n: number) => Math.round(Math.max(0, Math.min(255, n))).toString(16).padStart(2, '0');
 /** Mistura duas cores #rrggbb (t = 0 → a, t = 1 → b). */
-function mix(a: string, b: string, t: number) {
+export function mix(a: string, b: string, t: number) {
   const p = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const A = p(a), B = p(b);
   return '#' + A.map((v, i) => hx(v + (B[i]! - v) * t)).join('');
@@ -18,7 +18,7 @@ function mix(a: string, b: string, t: number) {
 const strip = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 /** Verdadeiro quando um nome já contém o outro ("Arnaldo" ⊂ "Arnaldo Lima"): evita escrever a mesma pessoa duas vezes. */
 const same = (a?: string, b?: string) => { const x = strip(a ?? ''), y = strip(b ?? ''); return !!x && !!y && (x === y || x.includes(y) || y.includes(x)); };
-const initials = (s: string) => s.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '•';
+export const initials = (s: string) => s.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '•';
 /** Quebra um texto em até `lines` linhas de `max` caracteres (a última recebe reticências se faltar espaço). */
 function wrap(s: string, max: number, lines = 2) {
   const out: string[] = []; let cur = '';
@@ -31,12 +31,21 @@ function wrap(s: string, max: number, lines = 2) {
 }
 
 // ícones de traço (24 × 24), no estilo dos símbolos do iOS
-const GLYPH: Record<string, string> = {
+export const GLYPH: Record<string, string> = {
   phone: '<path d="M6.6 3h3l1.5 4-2 1.3a10 10 0 0 0 4.6 4.6l1.3-2 4 1.5v3a2.2 2.2 0 0 1-2.4 2.2A15.5 15.5 0 0 1 4.4 5.4 2.2 2.2 0 0 1 6.6 3z"/>',
   wa: '<path d="M20 11.5A8.5 8.5 0 0 1 7.6 19L3.5 20.5 5 16.5A8.5 8.5 0 1 1 20 11.5z"/><path d="M9.2 8.8c.4 2.4 2.4 4.4 4.9 4.9l1.2-1.3-1.9-.9-.9.7a3.6 3.6 0 0 1-1.6-1.6l.7-.9-.9-1.9z"/>',
   mail: '<path d="M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><path d="M3.5 8l8.5 6 8.5-6"/>',
   badge: '<path d="M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><circle cx="12" cy="10" r="2.5"/><path d="M7.5 17c.8-2 2.4-3 4.5-3s3.7 1 4.5 3"/>',
   pin: '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+  // redes sociais: pictogramas simples de traço (estilo de ícones de interface)
+  instagram: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.3 6.7h.01"/>',
+  facebook: '<path d="M17.5 3H15a4.5 4.5 0 0 0-4.5 4.5V10H8v4h2.5v7h4v-7H17l.8-4h-3.3V7.5c0-.3.2-.5.5-.5h2.5z"/>',
+  linkedin: '<rect x="3" y="9" width="4" height="12"/><circle cx="5" cy="4.8" r="2"/><path d="M10 9h3.8v1.8c.6-1.2 2-2.1 3.7-2.1 3 0 3.5 2 3.5 4.6V21h-4v-6.4c0-1.2-.1-2.2-1.5-2.2s-1.5 1-1.5 2.2V21h-4z"/>',
+  youtube: '<path d="M2.5 17a24 24 0 0 1 0-10 2 2 0 0 1 1.4-1.4 50 50 0 0 1 16.2 0A2 2 0 0 1 21.5 7a24 24 0 0 1 0 10 2 2 0 0 1-1.4 1.4 50 50 0 0 1-16.2 0A2 2 0 0 1 2.5 17z"/><path d="m10 15 5-3-5-3z"/>',
+  tiktok: '<path d="M9 18V5l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="15" r="2.5"/>',
+  x: '<path d="M4.5 4.5l15 15M19.5 4.5l-15 15"/>',
+  telegram: '<path d="m21.5 3-7.2 18-3.6-8.2L2.5 9.2z"/><path d="m21.5 3-10.8 9.8"/>',
+  site: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18z"/>',
   list: '<path d="M8.5 6.5H20M8.5 12H20M8.5 17.5H20"/><path d="M4.2 6.5h.01M4.2 12h.01M4.2 17.5h.01"/>',
 };
 const glyph = (k: string, x: number, y: number, s: number, color: string, sw = 1.9) => `<g transform="translate(${x} ${y}) scale(${(s / 24).toFixed(3)})" fill="none" stroke="${color}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${GLYPH[k] ?? GLYPH.pin}</g>`;
@@ -103,7 +112,7 @@ function renderFront(layout: Brand['card_layout'], d: CardData): string {
   const sub = C.sub_text || subParts.filter(Boolean).join(' · ');
   const services = (d.services ?? []).filter(Boolean).slice(0, 5);
   const auto = [d.phone && `Tel  ${d.phone}`, d.whatsapp && `WhatsApp  ${d.whatsapp}`, d.email, d.creci && `CRECI ${d.creci}`];
-  const lines = ((C.contacts ?? []).filter(Boolean).length ? C.contacts : auto).filter(Boolean).slice(0, 4) as string[];
+  const lines = ((C.contacts ?? []).filter(Boolean).length ? C.contacts : auto).filter(Boolean).slice(0, (d.socials ?? []).length ? 3 : 4) as string[];
 
   const glass = dark
     ? `fill="#ffffff" fill-opacity=".16" stroke="#ffffff" stroke-opacity=".3" stroke-width="2"`
@@ -112,9 +121,11 @@ function renderFront(layout: Brand['card_layout'], d: CardData): string {
 
   // marca: logomarca em um "ícone" branco ou monograma (sem repetir o nome por extenso)
   const L = 64, topY = 52;
-  const mark = d.logo
-    ? `<rect x="${L}" y="${topY}" width="250" height="100" rx="28" fill="#ffffff" stroke="#000000" stroke-opacity="${dark ? 0 : 0.08}" stroke-width="2"/><image href="${d.logo}" x="${L + 14}" y="${topY + 10}" width="222" height="80" preserveAspectRatio="xMidYMid meet"/>`
-    : `<rect x="${L}" y="${topY}" width="100" height="100" rx="28" fill="url(#ac)"/><text x="${L + 50}" y="${topY + 65}" text-anchor="middle" ${FONT} font-size="${initials(big || org).length > 1 ? 44 : 52}" font-weight="800" fill="${onColor(S)}">${escXml(initials(big || org))}</text>`;
+  const lx = d.photo ? L + 120 : L;
+  const photo = d.photo ? `<defs><clipPath id="phc"><circle cx="${L + 50}" cy="${topY + 50}" r="50"/></clipPath></defs><circle cx="${L + 50}" cy="${topY + 50}" r="55" fill="${S}"/><circle cx="${L + 50}" cy="${topY + 50}" r="50" fill="#ffffff"/><image href="${d.photo}" x="${L}" y="${topY}" width="100" height="100" preserveAspectRatio="xMidYMid slice" clip-path="url(#phc)"/>` : '';
+  const mark = photo + (d.logo
+    ? `<rect x="${lx}" y="${topY}" width="250" height="100" rx="28" fill="#ffffff" stroke="#000000" stroke-opacity="${dark ? 0 : 0.08}" stroke-width="2"/><image href="${d.logo}" x="${lx + 14}" y="${topY + 10}" width="222" height="80" preserveAspectRatio="xMidYMid meet"/>`
+    : d.photo ? '' : `<rect x="${L}" y="${topY}" width="100" height="100" rx="28" fill="url(#ac)"/><text x="${L + 50}" y="${topY + 65}" text-anchor="middle" ${FONT} font-size="${initials(big || org).length > 1 ? 44 : 52}" font-weight="800" fill="${onColor(S)}">${escXml(initials(big || org))}</text>`);
 
   const nameBlock = `<text x="${L}" y="248" ${FONT} font-size="${size(big, 64, 16)}" letter-spacing="-1" font-weight="800" fill="${fg}">${escXml(fit(big, 30))}</text>
     <text x="${L}" y="294" ${FONT} font-size="${size(sub, 29, 34)}" font-weight="600" fill="${dark ? fg : mix(fg, '#ffffff', 0.35)}" ${dark ? 'fill-opacity=".9"' : ''}>${escXml(fit(sub, 46))}</text>`;
@@ -126,6 +137,9 @@ function renderFront(layout: Brand['card_layout'], d: CardData): string {
     return `<rect x="${L}" y="${top}" width="44" height="44" rx="13" fill="${min ? S : IOS_TILE[k]}"/>${glyph(k, L + 10, top + 10, 24, '#ffffff')}
     <text x="${L + 62}" y="${top + 31}" ${FONT} font-size="${size(t, 29, 24).toFixed(1)}" font-weight="600" fill="${fg}">${escXml(fit(t, 38))}</text>`;
   }).join('');
+
+  const socials = (d.socials ?? []).slice(0, 8);
+  const socialRow = socials.map((sc, i) => `<a href="${escXml(sc.url)}"><rect x="${L + i * 56}" y="506" width="44" height="44" rx="13" fill="${S}"/>${glyph(sc.kind, L + i * 56 + 10, 516, 24, onColor(S), 2)}</a>`).join('');
 
   // coluna da direita: cartão de serviços + cartão do QR Code
   const px = 600, pw = 403, sy = 48, sh = 312, qy = 376, qh = 167;
@@ -155,5 +169,5 @@ function renderFront(layout: Brand['card_layout'], d: CardData): string {
   const button = `<a href="${escXml(d.url)}"><rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="31" fill="${S}"/><text x="${bx + bw / 2}" y="${by + 40}" text-anchor="middle" ${FONT} font-size="${size(label, 25, 11)}" font-weight="800" fill="${onColor(S)}">${escXml(fit(label, 18))}</text></a>
     <text x="${bx + bw / 2}" y="${by + bh + 40}" text-anchor="middle" ${FONT} font-size="22" font-weight="500" fill="${fg}" fill-opacity=".82">ou aponte a câmera</text>`;
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${backdrop(bg, P, S, min, dark)}${mark}${nameBlock}${contacts}${panels}${header}${items}${qr}${button}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${backdrop(bg, P, S, min, dark)}${mark}${nameBlock}${contacts}${socialRow}${panels}${header}${items}${qr}${button}</svg>`;
 }

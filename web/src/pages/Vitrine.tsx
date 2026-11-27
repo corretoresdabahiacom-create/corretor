@@ -42,9 +42,15 @@ function MyCard({ data, reload }: { data: any; reload: () => void }) {
   const setC = (k: string, val: string) => setCc((x: any) => ({ ...x, [k]: val }));
   const saveCard = async () => { setErr(''); try { await patch('/api/brand', { card: { ...cc, contacts: ct.split('\n').map((x) => x.trim()).filter(Boolean) } }); toast('Cartão personalizado salvo'); setV((x) => x + 1); reload(); } catch (e) { setErr(e instanceof ApiError ? e.message : 'Erro'); } };
   const colorField = (k: string, label: string, fallback: string) => <Field label={label}><div className="row"><input type="color" value={cc[k] || fallback} onChange={(e) => setC(k, e.target.value)} style={{ height: 44, flex: 1 }} /><button className="btn small" onClick={() => setC(k, '')} disabled={!cc[k]}>Padrão</button></div></Field>;
+  const dig = useAsync(() => get('/api/card-digital'), []); const photoRef = useRef<HTMLInputElement>(null); const [pv, setPv] = useState(0);
   const cur = f ?? prof.data;
   const set = (k: string, val: string) => setF({ ...(f ?? prof.data), [k]: val });
-  const save = async () => { setErr(''); try { await patch('/api/card/profile', { title: cur.title, phone: cur.phone, whatsapp: cur.whatsapp, creci: cur.creci, card_email: cur.card_email ?? '', headline: headline ?? cur.headline }); toast('Dados do cartão salvos'); setV((x) => x + 1); } catch (e) { setErr(e instanceof ApiError ? e.message : 'Erro'); } };
+  const setSocial = (k: string, val: string) => setF({ ...(f ?? prof.data), socials: { ...((f ?? prof.data).socials ?? {}), [k]: val } });
+  const sendPhoto = async (file?: File) => { if (!file) return; setErr(''); try { await upload('/api/card/photo', await squarePhoto(file)); toast('Foto atualizada'); setPv((x) => x + 1); setV((x) => x + 1); prof.reload?.(); } catch (e) { setErr(e instanceof ApiError ? e.message : 'Não foi possível enviar a foto'); } if (photoRef.current) photoRef.current.value = ''; };
+  const link: string = dig.data?.url ?? '';
+  const copy = async () => { try { await navigator.clipboard.writeText(link); toast('Link copiado'); } catch { toast('Copie o link manualmente'); } };
+  const share = async () => { const text = `Meu cartão de visita digital: ${link}`; if (navigator.share) { try { await navigator.share({ title: 'Cartão de visita', text, url: link }); return; } catch { /* cancelado */ } } window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener'); };
+  const save = async () => { setErr(''); try { await patch('/api/card/profile', { title: cur.title, phone: cur.phone, whatsapp: cur.whatsapp, creci: cur.creci, card_email: cur.card_email ?? '', headline: headline ?? cur.headline, socials: cur.socials ?? {} }); toast('Dados do cartão salvos'); setV((x) => x + 1); } catch (e) { setErr(e instanceof ApiError ? e.message : 'Erro'); } };
   const hl = headline ?? cur?.headline ?? 'imobiliaria';
   const url = (side: string, ext: string) => `/api/card/${side}.${ext}?layout=${layout}&headline=${hl}&v=${v}`;
   const print = () => {
@@ -63,8 +69,22 @@ function MyCard({ data, reload }: { data: any; reload: () => void }) {
             <Field label="WhatsApp"><input inputMode="tel" value={cur.whatsapp ?? ''} onChange={(e) => set('whatsapp', e.target.value)} /></Field>
           </div>
           <Field label="E-mail no cartão" hint={`Se vazio, usa ${cur.email}.`}><input type="email" value={cur.card_email ?? ''} onChange={(e) => set('card_email', e.target.value)} /></Field>
+          <div className="row" style={{ alignItems: 'center' }}>
+            {cur.has_photo ? <img src={`/api/public/card/${(link.split('/c/')[1] ?? '').split('/')[0]}/${link.split('/').pop()}/photo?t=${pv}`} alt="Sua foto" style={{ width: 64, height: 64, borderRadius: '50%', objectFit: 'cover', border: '1px solid var(--line)' }} /> : <span className="muted small">Sem foto</span>}
+            <input ref={photoRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => sendPhoto(e.target.files?.[0])} />
+            <button className="btn small" onClick={() => photoRef.current?.click()}>{cur.has_photo ? 'Trocar foto' : 'Enviar foto'}</button>
+            {cur.has_photo && <button className="btn small danger" onClick={async () => { await del('/api/card/photo'); setPv((x) => x + 1); setV((x) => x + 1); prof.reload?.(); }}>Remover</button>}
+          </div>
+          <p className="small muted">A foto aparece no cartão e na página digital (pública). Use uma foto de rosto, de preferência quadrada.</p>
+          <h3 style={{ margin: '8px 0 0' }}>Redes sociais e site</h3>
+          <p className="small muted">Cada rede vira um ícone clicável no cartão digital. Digite o @usuário ou cole o endereço. Deixe em branco para não mostrar.</p>
+          <div className="grid g2">{(cur.social_kinds ?? []).map((k: any) => <Field key={k.kind} label={k.label}><input value={cur.socials?.[k.kind] ?? ''} onChange={(e) => setSocial(k.kind, e.target.value)} placeholder={k.kind === 'site' ? 'www.seusite.com.br' : k.kind === 'instagram' ? '@seuusuario' : 'endereço ou @usuário'} inputMode="url" autoCapitalize="none" /></Field>)}</div>
           {err && <div className="alert err" role="alert">{err}</div>}
           <button className="btn" onClick={save}>Salvar dados</button>
+          <div className="card stack" style={{ background: 'var(--bg)' }}><b>Cartão digital (para enviar)</b>
+            <p className="small muted">Link com seus contatos e redes. Quem abrir toca nos ícones para ligar, chamar no WhatsApp, enviar e-mail ou abrir o Instagram e o site, e ainda pode salvar o contato. Salve os dados antes de enviar.</p>
+            <input readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label="Link do cartão digital" />
+            <div className="chips"><button className="btn small primary" onClick={share} disabled={!link}>Enviar por WhatsApp / compartilhar</button><button className="btn small" onClick={copy} disabled={!link}>Copiar link</button><a className="btn small" href={link} target="_blank" rel="noreferrer">Abrir</a></div></div>
           <div className="chips">{LAYOUTS.map(([k, l]) => <button key={k} className={`btn small ${layout === k ? 'primary' : ''}`} onClick={() => setLayout(k)}>{l}</button>)}</div>
           <div className="chips"><span className="small muted" style={{ alignSelf: 'center' }}>Nome em destaque:</span><button className={`btn small ${hl === 'imobiliaria' ? 'primary' : ''}`} onClick={() => setHeadline('imobiliaria')}>Imobiliária</button><button className={`btn small ${hl === 'corretor' ? 'primary' : ''}`} onClick={() => setHeadline('corretor')}>Corretor</button></div>
           <div className="cardprev"><figure><a href={data.vitrine_url} target="_blank" rel="noreferrer" title="Abrir a vitrine"><img src={url('front', 'png')} alt="Frente do cartão de visita (clique para abrir a vitrine)" /></a></figure></div>
@@ -122,4 +142,16 @@ export default function Vitrine() {
       )}</Async>
     </>
   );
+}
+
+/** Recorta a foto em quadrado (centro) e reduz para 600 px antes de enviar. */
+async function squarePhoto(file: File): Promise<File> {
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' } as any);
+    const side = Math.min(bmp.width, bmp.height), out = Math.min(600, side);
+    const cv = document.createElement('canvas'); cv.width = cv.height = out;
+    cv.getContext('2d')!.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, out, out);
+    const blob: Blob | null = await new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.88));
+    return blob ? new File([blob], 'foto.jpg', { type: 'image/jpeg' }) : file;
+  } catch { return file; }
 }

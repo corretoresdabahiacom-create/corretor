@@ -9,6 +9,8 @@ import { config } from '../lib/config.js';
 import { storage, sniffMime } from '../lib/storage.js';
 import { HEX, brandOf, escXml as esc, onColor, type Brand } from '../lib/brand.js';
 import { plainQrSvg, renderCard } from '../lib/card.js';
+import { SOCIALS, SOCIAL_KINDS, normalizeSocial, socialList } from '../lib/cardLinks.js';
+import { loadUserPhoto } from './cardDigital.js';
 import { isValidPhone, normalizePhone } from '../lib/validators.js';
 import { CONSENT_TEXT, bump, formToken, loadPublic } from './portal.js';
 import { DEFAULT_SITE, parseFilters, hasFilters, siteInput, siteOf, videosInput } from '../lib/site.js';
@@ -294,10 +296,21 @@ export async function vitrineRoutes(app: FastifyInstance) {
   // ---------- cartão de visita (do próprio usuário) ----------
   app.get('/api/card/profile', { preHandler: requireAuth }, async (req) => {
     const u = await q1<any>('SELECT name,email,card_profile FROM users WHERE id=$1', [req.user!.id]);
-    return { name: u.name, email: u.email, ...{ title: '', phone: '', whatsapp: '', creci: '', card_email: '', headline: 'imobiliaria' }, ...u.card_profile };
+    const has = !!(await q1('SELECT 1 FROM user_photos WHERE user_id=$1', [req.user!.id]));
+    return { name: u.name, email: u.email, ...{ title: '', phone: '', whatsapp: '', creci: '', card_email: '', headline: 'imobiliaria' }, ...u.card_profile, socials: Object.fromEntries(socialList(u.card_profile?.socials).map((s) => [s.kind, s.url])), has_photo: has, social_kinds: SOCIAL_KINDS.map((k) => ({ kind: k, label: SOCIALS[k].label })) };
   });
   app.patch('/api/card/profile', { preHandler: requireAuth }, async (req, reply) => {
-    const b = z.object({ title: z.string().trim().max(60).optional(), phone: z.string().trim().max(30).optional(), whatsapp: z.string().trim().max(30).optional(), creci: z.string().trim().max(30).optional(), card_email: z.string().trim().max(120).email('E-mail inválido.').or(z.literal('')).optional(), headline: z.enum(['imobiliaria', 'corretor']).optional() }).parse(req.body);
+    const b = z.object({ title: z.string().trim().max(60).optional(), phone: z.string().trim().max(30).optional(), whatsapp: z.string().trim().max(30).optional(), creci: z.string().trim().max(30).optional(), card_email: z.string().trim().max(120).email('E-mail inválido.').or(z.literal('')).optional(), headline: z.enum(['imobiliaria', 'corretor']).optional(), socials: z.record(z.string(), z.string().max(200)).optional() }).parse(req.body);
+    if (b.socials) {
+      const clean: Record<string, string> = {};
+      for (const [k, v] of Object.entries(b.socials)) {
+        if (!(SOCIAL_KINDS as string[]).includes(k)) return reply.code(400).send({ error: 'Rede social desconhecida.' });
+        const u = normalizeSocial(k as any, v);
+        if (u === null) return reply.code(400).send({ error: `Link de ${SOCIALS[k as keyof typeof SOCIALS].label} inválido. Use o endereço (https://…) ou o @usuário.` });
+        if (u) clean[k] = u;
+      }
+      b.socials = clean;
+    }
     for (const k of ['phone', 'whatsapp'] as const) if (b[k] && !isValidPhone(b[k]!)) return reply.code(400).send({ error: 'Telefone inválido. Use DDD + número.' });
     await q(`UPDATE users SET card_profile = card_profile || $2::jsonb WHERE id=$1`, [req.user!.id, JSON.stringify(b)]);
     return { ok: true };
@@ -307,9 +320,10 @@ export async function vitrineRoutes(app: FastifyInstance) {
     const m = /^(front|back)\.(png|svg)$/.exec(String((req.params as any).side));
     if (!m) return reply.code(404).send({ error: 'Não encontrado.' });
     const qy = z.object({ layout: z.enum(['classico', 'moderno', 'minimal']).optional(), headline: z.enum(['imobiliaria', 'corretor']).optional() }).parse(req.query);
-    const [org, usr, logo] = await Promise.all([q1<any>('SELECT slug,name,brand,public_name FROM organizations WHERE id=$1', [req.user!.orgId]), q1<any>('SELECT name,email,card_profile FROM users WHERE id=$1', [req.user!.id]), loadLogo(req.user!.orgId)]);
+    const [org, usr, logo, photoBuf] = await Promise.all([q1<any>('SELECT slug,name,brand,public_name FROM organizations WHERE id=$1', [req.user!.orgId]), q1<any>('SELECT name,email,card_profile FROM users WHERE id=$1', [req.user!.id]), loadLogo(req.user!.orgId), loadUserPhoto(req.user!.id)]);
     const brand: Brand = brandOf(org.brand); const cp = usr.card_profile ?? {};
     const svg = renderCard(m[1] as 'front' | 'back', qy.layout ?? brand.card_layout, {
+      photo: photoBuf ? `data:${sniffMime(photoBuf) ?? 'image/jpeg'};base64,${photoBuf.toString('base64')}` : null, socials: socialList(cp.socials).map((s) => ({ kind: s.kind, url: s.url })),
       orgName: org.public_name || org.name, brand, logo: logo ? `data:${sniffMime(logo) ?? 'image/png'};base64,${logo.toString('base64')}` : null, name: usr.name, title: cp.title,
       phone: cp.phone ? phoneFmt(cp.phone) : undefined, whatsapp: cp.whatsapp ? phoneFmt(cp.whatsapp) : undefined, email: cp.card_email || usr.email, creci: cp.creci, url: vitrineUrl(org.slug, 'cartao'), services: brand.services, headline: qy.headline ?? cp.headline ?? 'imobiliaria',
     });

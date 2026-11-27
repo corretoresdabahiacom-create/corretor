@@ -19,6 +19,7 @@ import m15 from './migrations/015_indices.sql';
 import m16 from './migrations/016_contract_docs.sql';
 import m17 from './migrations/017_guarantors_inspections_stays.sql';
 import m18 from './migrations/018_property_alerts.sql';
+import m19 from './migrations/019_card_photos.sql';
 
 export const bundledMigrations: Migration[] = [
   { name: '001_core.sql', sql: m01 },
@@ -39,4 +40,5 @@ export const bundledMigrations: Migration[] = [
   { name: '016_contract_docs.sql', sql: m16 },
   { name: '017_guarantors_inspections_stays.sql', sql: m17 },
   { name: '018_property_alerts.sql', sql: m18 },
+  { name: '019_card_photos.sql', sql: m19 },
 ];

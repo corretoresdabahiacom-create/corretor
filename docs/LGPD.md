@@ -50,3 +50,6 @@ O texto dos contratos criados na pasta do cliente contém dados pessoais (nome, 
 
 ## Pedidos de aviso de novos imóveis (fase 22)
 A vitrine coleta nome, telefone/e-mail e critérios de busca em `property_alerts`, com o texto de consentimento gravado. Esses dados entram na exportação (`pedidos_de_aviso`) e são apagados na anonimização da pessoa (casando por telefone/e-mail); o corretor também pode excluir o pedido a qualquer momento. Sem envio automático.
+
+## Foto e redes sociais no cartão digital
+A foto e os links de redes sociais do corretor ficam em uma página **pública** (`/c/...`), por escolha dele ao enviá-los. Para remover, use "Remover" na foto e apague os campos das redes no editor do cartão; ao desativar o usuário a página deixa de ser exibida.
