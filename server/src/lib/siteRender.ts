@@ -34,7 +34,7 @@ function theme(c: SiteCtx) {
   const dark = onColor(t.bg) === '#ffffff';
   const head = t.header === 'escuro' ? ['#0f172a', '#ffffff'] : t.header === 'cor' ? [P, onColor(P)] : [dark ? 'color-mix(in srgb,var(--bg) 85%,#fff)' : '#ffffff', t.text];
   const font = { moderna: 'system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif', classica: 'Georgia,"Times New Roman",serif', elegante: '"Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif' }[t.font];
-  const r = { reto: '4px', suave: '14px', redondo: '24px' }[t.radius];
+  const r = { reto: '4px', suave: '20px', redondo: '28px' }[t.radius];
   return `:root{--p:${P};--pt:${dark ? 'color-mix(in srgb,var(--p) 45%,#fff)' : 'var(--p)'};--pf:${onColor(P)};--s:${S};--sf:${onColor(S)};--bg:${t.bg};--tx:${t.text};--card:${dark ? 'color-mix(in srgb,var(--bg) 88%,#fff)' : '#ffffff'};--line:color-mix(in srgb,var(--tx) 13%,transparent);--mut:color-mix(in srgb,var(--tx) 66%,transparent);--hb:${head[0]};--hf:${head[1]};--r:${r};--fh:${font};--fb:${t.font === 'moderna' ? font : 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif'}}`;
 }
 
@@ -85,6 +85,25 @@ dialog.lb{width:100%;height:100%;max-width:none;max-height:none;margin:0;padding
 :focus-visible{outline:3px solid var(--s);outline-offset:2px}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}.hero .sl img:first-child{opacity:1}}`;
 
 
+// ---- Visual iOS / Clima (Apple): vidro fosco, sombras suaves, botões em pílula, tipografia do sistema; impressão limpa ----
+const IOS_CSS = `body{background:radial-gradient(1100px 520px at 12% -140px,color-mix(in srgb,var(--p) 18%,transparent),transparent 70%),radial-gradient(900px 480px at 100% 0,color-mix(in srgb,var(--s) 10%,transparent),transparent 65%),var(--bg);background-repeat:no-repeat;letter-spacing:-.003em}
+h1,h2,h3{letter-spacing:-.024em;font-weight:700}
+.hd{background:color-mix(in srgb,var(--hb) 74%,transparent);-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px);border-bottom:1px solid color-mix(in srgb,var(--hf) 9%,transparent)}
+.lg img{border-radius:12px;box-shadow:0 1px 3px #0002}
+.mn a{border-radius:999px}.mn a:hover{background:color-mix(in srgb,currentColor 12%,transparent)}
+.r-suave .btn,.r-redondo .btn{border-radius:999px}.btn{font-weight:650;letter-spacing:-.005em;box-shadow:0 1px 2px #0002}.btn:hover{box-shadow:0 8px 22px color-mix(in srgb,var(--p) 35%,transparent)}.btn.o{box-shadow:none}
+.pc,.box,.fm,.flt,.svc div,.ct a,.ct div,.vd,.kv div,.cats a,.nb,.emp,.cmp th{border:1px solid color-mix(in srgb,var(--tx) 7%,transparent);box-shadow:0 1px 2px rgb(0 0 0/.04),0 10px 30px rgb(0 0 0/.06)}
+.pc{transition:transform .22s cubic-bezier(.2,.8,.2,1),box-shadow .22s}.pc:hover{transform:translateY(-4px);box-shadow:0 2px 4px rgb(0 0 0/.05),0 22px 48px rgb(0 0 0/.14)}
+.sch{background:color-mix(in srgb,var(--card) 80%,transparent);-webkit-backdrop-filter:saturate(180%) blur(26px);backdrop-filter:saturate(180%) blur(26px);border:1px solid color-mix(in srgb,#fff 45%,transparent);box-shadow:0 24px 60px rgb(0 0 0/.28)}
+.bdg span{background:rgb(255 255 255/.8);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}.cnt{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);background:#0007}
+.pr{font-weight:700;letter-spacing:-.02em}.kv b{letter-spacing:-.02em}
+.svc i,.tags span{border-radius:999px}.svc i{border-radius:14px}
+.cats a{border-radius:999px;padding:10px 20px;min-width:0}.cats a.on{background:var(--p);color:var(--pf);border-color:transparent}.cats a.on small{color:inherit;opacity:.8}
+.favb,.cmpb{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);background:rgb(255 255 255/.82)}
+.fab{box-shadow:0 10px 30px rgb(31 157 85/.45)}
+.fm input,.fm select,.fm textarea{border-radius:14px}
+footer{border-radius:28px 28px 0 0}
+@media print{@page{margin:14mm}html,body{background:#fff!important;color:#111!important}body{letter-spacing:0}.hd,.fab,#ebar,.sch,.pv,.hero .sl,.hero:after,.favb,.cmpb,.acts,form,.map,.vds,.gal,dialog{display:none!important}.hero,.hero.cor{background:#fff!important;color:#111!important}*{box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}.pc,.box,.kv div,.svc div,.ct a,.ct div{border-color:#bbb!important;break-inside:avoid}a{color:inherit}footer{background:#fff!important;color:#111!important}}`;
 const ENG_CSS = `.ph{position:relative}.favb,.cmpb{position:absolute;top:10px;width:38px;height:38px;border-radius:999px;border:0;background:#fffe;color:#111;font-size:1.15rem;cursor:pointer;display:grid;place-items:center;box-shadow:0 1px 4px #0003}.favb{right:10px}.cmpb{right:54px}.favb[aria-pressed=true]{color:#dc2626}.cmpb[aria-pressed=true]{background:var(--p);color:var(--pt)}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.acts button,.acts a{border:1px solid var(--line);background:var(--card);color:inherit;border-radius:999px;padding:8px 14px;font:inherit;cursor:pointer;text-decoration:none}.acts button[aria-pressed=true]{border-color:var(--p);color:var(--p);font-weight:600}
 #ebar{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:30;background:#111827;color:#fff;border-radius:999px;padding:8px 10px;display:none;gap:6px;box-shadow:0 4px 16px #0005}#ebar a{color:#fff;padding:6px 12px;border-radius:999px;text-decoration:none;background:#ffffff22}
@@ -97,7 +116,7 @@ function head(c: SiteCtx, o: { title: string; desc: string; url: string; img?: s
 <meta property="og:type" content="website"><meta property="og:title" content="${esc(o.title)}"><meta property="og:description" content="${esc(o.desc)}"><meta property="og:url" content="${esc(o.url)}">${o.img ? `<meta property="og:image" content="${esc(o.img)}"><meta name="twitter:card" content="summary_large_image">` : ''}
 ${c.hasLogo ? `<link rel="icon" href="/api/public/brand/${esc(c.org.slug)}/logo">` : ''}${c.preview ? '<meta name="robots" content="noindex">' : ''}
 ${o.ld ? `<script type="application/ld+json">${JSON.stringify(o.ld).replace(/</g, '\\u003c')}</script>` : ''}
-<style>${theme(c)}${CSS}${MAP_CSS}${SIM_CSS}${ENG_CSS}</style></head><body>${c.preview ? '<div class="pv">Pré-visualização — é assim que os visitantes veem o seu site.</div>' : ''}`;
+<style>${theme(c)}${CSS}${MAP_CSS}${SIM_CSS}${ENG_CSS}${IOS_CSS}</style></head><body class="r-${c.site.theme.radius}">${c.preview ? '<div class="pv">Pré-visualização — é assim que os visitantes veem o seu site.</div>' : ''}`;
 }
 
 const orgName = (c: SiteCtx) => c.org.public_name || c.org.name;

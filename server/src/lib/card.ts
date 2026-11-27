@@ -3,9 +3,43 @@ import { escXml, onColor, type Brand } from './brand.js';
 
 export interface CardData { orgName: string; brand: Brand; logo?: string | null; name: string; title?: string; phone?: string; whatsapp?: string; email?: string; creci?: string; url: string; services?: string[]; headline?: 'imobiliaria' | 'corretor' }
 const W = 1063, H = 591; // 90 x 50 mm a 300 dpi
-const FONT = "font-family=\"Inter, 'DejaVu Sans', Arial, sans-serif\"";
+const FONT = "font-family=\"Inter, -apple-system, 'SF Pro Display', 'Helvetica Neue', 'DejaVu Sans', Arial, sans-serif\"";
 const fit = (s: string, max: number) => (s.length > max ? s.slice(0, max - 1) + '…' : s);
 const size = (s: string, base: number, ok: number) => (s.length <= ok ? base : Math.max(base * 0.6, base * ok / s.length));
+
+// ---------- utilidades ----------
+const hx = (n: number) => Math.round(Math.max(0, Math.min(255, n))).toString(16).padStart(2, '0');
+/** Mistura duas cores #rrggbb (t = 0 → a, t = 1 → b). */
+function mix(a: string, b: string, t: number) {
+  const p = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const A = p(a), B = p(b);
+  return '#' + A.map((v, i) => hx(v + (B[i]! - v) * t)).join('');
+}
+const strip = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+/** Verdadeiro quando um nome já contém o outro ("Arnaldo" ⊂ "Arnaldo Lima"): evita escrever a mesma pessoa duas vezes. */
+const same = (a?: string, b?: string) => { const x = strip(a ?? ''), y = strip(b ?? ''); return !!x && !!y && (x === y || x.includes(y) || y.includes(x)); };
+const initials = (s: string) => s.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '•';
+/** Quebra um texto em até `lines` linhas de `max` caracteres (a última recebe reticências se faltar espaço). */
+function wrap(s: string, max: number, lines = 2) {
+  const out: string[] = []; let cur = '';
+  for (const w of s.split(/\s+/).filter(Boolean)) {
+    if (cur && (cur + ' ' + w).length > max) { out.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w;
+  }
+  if (cur) out.push(cur);
+  if (out.length > lines) { const keep = out.slice(0, lines); keep[lines - 1] = fit(keep[lines - 1]! + ' ' + out.slice(lines).join(' '), max); return keep; }
+  return out.map((l) => fit(l, max + 2));
+}
+
+// ícones de traço (24 × 24), no estilo dos símbolos do iOS
+const GLYPH: Record<string, string> = {
+  phone: '<path d="M6.6 3h3l1.5 4-2 1.3a10 10 0 0 0 4.6 4.6l1.3-2 4 1.5v3a2.2 2.2 0 0 1-2.4 2.2A15.5 15.5 0 0 1 4.4 5.4 2.2 2.2 0 0 1 6.6 3z"/>',
+  wa: '<path d="M20 11.5A8.5 8.5 0 0 1 7.6 19L3.5 20.5 5 16.5A8.5 8.5 0 1 1 20 11.5z"/><path d="M9.2 8.8c.4 2.4 2.4 4.4 4.9 4.9l1.2-1.3-1.9-.9-.9.7a3.6 3.6 0 0 1-1.6-1.6l.7-.9-.9-1.9z"/>',
+  mail: '<path d="M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><path d="M3.5 8l8.5 6 8.5-6"/>',
+  badge: '<path d="M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><circle cx="12" cy="10" r="2.5"/><path d="M7.5 17c.8-2 2.4-3 4.5-3s3.7 1 4.5 3"/>',
+  pin: '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+  list: '<path d="M8.5 6.5H20M8.5 12H20M8.5 17.5H20"/><path d="M4.2 6.5h.01M4.2 12h.01M4.2 17.5h.01"/>',
+};
+const glyph = (k: string, x: number, y: number, s: number, color: string, sw = 1.9) => `<g transform="translate(${x} ${y}) scale(${(s / 24).toFixed(3)})" fill="none" stroke="${color}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${GLYPH[k] ?? GLYPH.pin}</g>`;
 
 export function qrSvgPaths(text: string, x: number, y: number, box: number, color = '#000') {
   const qr = QRCode.create(text, { errorCorrectionLevel: 'M' }); const n = qr.modules.size; const cell = box / n;
@@ -14,28 +48,44 @@ export function qrSvgPaths(text: string, x: number, y: number, box: number, colo
 }
 export const plainQrSvg = (text: string, color = '#111827') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" shape-rendering="crispEdges"><rect width="300" height="300" fill="#fff"/>${qrSvgPaths(text, 20, 20, 260, color)}</svg>`;
 
-export function renderCard(side: 'front' | 'back', layout: Brand['card_layout'], d: CardData): string {
-  const P = d.brand.primary, S = d.brand.secondary;
-  const shortUrl = d.url.replace(/^https?:\/\//, '').replace(/\?.*$/, '').replace(/\/$/, '');
-  const logo = (x: number, y: number, w: number, h: number) => d.logo ? `<image href="${d.logo}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet"/>` : `<text x="${x}" y="${y + h * 0.7}" ${FONT} font-size="${Math.min(46, h * 0.6)}" font-weight="800">${escXml(fit(d.orgName, 22))}</text>`;
-  const contacts = (x: number, y: number, fg: string, gap = 50) => [d.phone && `Tel  ${d.phone}`, d.whatsapp && `WhatsApp  ${d.whatsapp}`, d.email && d.email, d.creci && `CRECI ${d.creci}`].filter(Boolean).slice(0, 4).map((t, i) => `<text x="${x}" y="${y + i * gap}" ${FONT} font-size="${size(String(t), 30, 34)}" fill="${fg}">${escXml(fit(String(t), 40))}</text>`).join('');
-  const head = (body: string, bg: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="${bg}"/>${body}</svg>`;
-
-  if (side === 'back') {
-    const bg = layout === 'moderno' ? P : '#ffffff', fg = layout === 'moderno' ? onColor(P) : '#111827';
-    const box = 330, x = (W - box) / 2 - (layout === 'minimal' ? 0 : 200), y = (H - box) / 2;
-    return head(`
-      ${layout === 'classico' ? `<rect x="0" y="0" width="${W}" height="26" fill="${P}"/><rect x="0" y="${H - 26}" width="${W}" height="26" fill="${S}"/>` : ''}
-      <rect x="${x - 24}" y="${y - 24}" width="${box + 48}" height="${box + 48}" rx="26" fill="#fff" stroke="${layout === 'minimal' ? '#e5e7eb' : 'none'}" stroke-width="3"/>
-      ${qrSvgPaths(d.url, x, y, box, layout === 'moderno' ? '#111827' : P)}
-      <g fill="${fg}"><text x="${layout === 'minimal' ? W / 2 : x + box + 70}" y="${layout === 'minimal' ? y + box + 80 : 250}" ${FONT} font-size="46" font-weight="800" ${layout === 'minimal' ? 'text-anchor="middle"' : ''}>Veja nossos imóveis</text>
-      <text x="${layout === 'minimal' ? W / 2 : x + box + 70}" y="${layout === 'minimal' ? y + box + 128 : 305}" ${FONT} font-size="${size(shortUrl, 32, 30)}" ${layout === 'minimal' ? 'text-anchor="middle"' : ''}>${escXml(fit(shortUrl, 46))}</text>
-      ${layout !== 'minimal' ? `<text x="${x + box + 70}" y="360" ${FONT} font-size="28" opacity=".8">Aponte a câmera para o QR Code</text>` : ''}</g>`, bg);
-  }
-  return renderFront(layout, d);
+/** Fundo do cartão. "Clássico" = branco com um toque da cor da marca; "Moderno" = degradê estilo Clima da Apple; "Minimal" = chapado (melhor para imprimir). */
+function backdrop(bg: string, P: string, S: string, flat: boolean, dark: boolean) {
+  const g1 = flat ? bg : mix(bg, '#ffffff', dark ? 0.16 : 0);
+  const g2 = flat ? bg : dark ? mix(bg, '#000000', 0.34) : mix(bg, P, 0.1);
+  return `<defs><linearGradient id="bgG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${g1}"/><stop offset="1" stop-color="${g2}"/></linearGradient>
+<radialGradient id="rg" cx=".12" cy="0" r=".95"><stop offset="0" stop-color="#ffffff" stop-opacity=".26"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
+<linearGradient id="ac" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${S}"/><stop offset="1" stop-color="${mix(S, '#000000', 0.28)}"/></linearGradient></defs>
+<rect width="${W}" height="${H}" fill="${bg}"/>${flat ? '' : `<rect width="${W}" height="${H}" fill="url(#bgG)"/>`}${dark && !flat ? `<rect width="${W}" height="${H}" fill="url(#rg)"/>` : ''}`;
 }
 
-/** Frente do cartão: logomarca, nome em destaque, contatos, serviços em coluna, botão "Clique aqui" e QR Code da vitrine. Tudo editável pela imobiliária (brand.card). */
+export function renderCard(side: 'front' | 'back', layout: Brand['card_layout'], d: CardData): string {
+  return side === 'back' ? renderBack(layout, d) : renderFront(layout, d);
+}
+
+function renderBack(layout: Brand['card_layout'], d: CardData): string {
+  const P = d.brand.primary, C = d.brand.card, mod = layout === 'moderno', min = layout === 'minimal';
+  const bg = mod ? (C.bg || P) : '#ffffff';
+  const dark = onColor(bg) === '#ffffff';
+  const fg = mod ? (C.fg || onColor(bg)) : '#111827';
+  const S = C.accent || d.brand.secondary;
+  const shortUrl = d.url.replace(/^https?:\/\//, '').replace(/\?.*$/, '').replace(/\/$/, '');
+  const box = 300, tile = box + 56;
+  const x = min ? (W - box) / 2 : 96, y = min ? 44 : (H - box) / 2;
+  const tx = min ? W / 2 : x + box + 100, anchor = min ? 'text-anchor="middle"' : '';
+  const ty = min ? y + box + 82 : 232;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${backdrop(bg, P, S, !mod, dark)}
+  <rect x="${x - 28}" y="${y - 28}" width="${tile}" height="${tile}" rx="48" fill="#ffffff" stroke="#000000" stroke-opacity="${mod ? 0 : 0.1}" stroke-width="2"/>
+  ${qrSvgPaths(d.url, x, y, box, '#111827')}
+  <g fill="${fg}"><text x="${tx}" y="${ty}" ${FONT} font-size="${min ? 46 : 48}" font-weight="800" ${anchor}>Veja nossos imóveis</text>
+  <text x="${tx}" y="${ty + (min ? 48 : 58)}" ${FONT} font-size="${size(shortUrl, 32, 28)}" font-weight="600" fill-opacity=".92" ${anchor}>${escXml(fit(shortUrl, 46))}</text>
+  <text x="${tx}" y="${ty + (min ? 92 : 112)}" ${FONT} font-size="28" fill-opacity=".78" ${anchor}>Aponte a câmera para o QR Code</text></g>
+  <rect x="${min ? W / 2 - 40 : tx}" y="${min ? H - 40 : ty + 140}" width="80" height="8" rx="4" fill="${S}"/>
+</svg>`;
+}
+
+const IOS_TILE: Record<string, string> = { phone: '#28a745', wa: '#1da851', mail: '#0a7cff', badge: '#f08c00', pin: '#e5484d' };
+
+/** Frente do cartão (estilo iOS / Clima): marca, nome em destaque, contatos com ícones, serviços em cartão de vidro, botão "Clique aqui" e QR Code da vitrine. Tudo editável pela imobiliária (brand.card). */
 function renderFront(layout: Brand['card_layout'], d: CardData): string {
   const P = d.brand.primary, C = d.brand.card;
   const mod = layout === 'moderno', min = layout === 'minimal';
@@ -43,37 +93,67 @@ function renderFront(layout: Brand['card_layout'], d: CardData): string {
   const dark = onColor(bg) === '#ffffff';
   const fg = C.fg || onColor(bg);
   const S = C.accent || d.brand.secondary;
-  const subc = dark ? fg : P, head = dark ? fg : P;
   const corretor = (d.headline ?? 'imobiliaria') === 'corretor';
-  const big = C.headline_text || (corretor ? d.name : d.orgName);
-  const sub = C.sub_text || (corretor ? [d.title || 'Corretor de imóveis', d.orgName].join(' · ') : [d.name, d.title].filter(Boolean).join(' · '));
+  const person = (d.name ?? '').trim(), org = (d.orgName ?? '').trim();
+  const big = C.headline_text || (corretor ? person : org);
+  // cada nome aparece uma única vez: se a pessoa e a imobiliária têm o mesmo nome, só o cargo vai na linha de baixo
+  const subParts = corretor
+    ? [d.title || 'Corretor de imóveis', same(org, person) ? '' : org]
+    : [same(person, org) ? '' : person, d.title];
+  const sub = C.sub_text || subParts.filter(Boolean).join(' · ');
   const services = (d.services ?? []).filter(Boolean).slice(0, 5);
   const auto = [d.phone && `Tel  ${d.phone}`, d.whatsapp && `WhatsApp  ${d.whatsapp}`, d.email, d.creci && `CRECI ${d.creci}`];
   const lines = ((C.contacts ?? []).filter(Boolean).length ? C.contacts : auto).filter(Boolean).slice(0, 4) as string[];
-  const logoBox = dark ? `<rect x="60" y="44" width="300" height="120" rx="22" fill="#fff"/>` : '';
-  const logo = d.logo ? `<image href="${d.logo}" x="${mod ? 74 : 70}" y="${mod ? 52 : 50}" width="${mod ? 272 : 290}" height="${mod ? 104 : 110}" preserveAspectRatio="xMinYMid meet"/>` : `<text x="70" y="120" ${FONT} font-size="46" font-weight="800" fill="${dark ? fg : P}">${escXml(fit(d.orgName, 20))}</text>`;
-  const px = 600, pw = 413, py = 50, ph = 491;
-  const panel = dark ? `<rect x="${px}" y="${py}" width="${pw}" height="${ph}" rx="28" fill="#fff" fill-opacity=".14"/>` : min ? `<rect x="580" y="60" width="3" height="${ph - 20}" fill="${S}"/>` : `<rect x="${px}" y="${py}" width="${pw}" height="${ph}" rx="28" fill="${P}" fill-opacity=".08" stroke="${P}" stroke-opacity=".25" stroke-width="2"/>`;
-  const tx = min ? 630 : 634;
-  const sfs = Math.max(18, Math.min(29, 330 / (Math.max(1, ...services.map((t) => t.length)) * 0.52)));
-  const items = services.map((t, i) => `<circle cx="${tx + 8}" cy="${160 + i * 52 - 9}" r="8" fill="${S}"/><text x="${tx + 32}" y="${160 + i * 52}" ${FONT} font-size="${sfs.toFixed(1)}" fill="${fg}">${escXml(fit(t, 34))}</text>`).join('');
-  const qx = 868, qy = 408, qb = 112;
-  const bands = layout === 'classico' ? `<rect x="0" y="0" width="34" height="${H}" fill="${P}"/><rect x="34" y="0" width="10" height="${H}" fill="${S}"/>` : mod ? `<rect x="0" y="${H - 28}" width="${W}" height="28" fill="${S}"/>` : '';
-  const left = layout === 'classico' ? 96 : 70;
-  const contacts = lines.map((t, i) => `<text x="${left}" y="${416 + i * 38}" ${FONT} font-size="${size(t, 26, 34)}" fill="${fg}" fill-opacity=".9">${escXml(fit(t, 42))}</text>`).join('');
+
+  const glass = dark
+    ? `fill="#ffffff" fill-opacity=".16" stroke="#ffffff" stroke-opacity=".3" stroke-width="2"`
+    : min ? `fill="none" stroke="${fg}" stroke-opacity=".16" stroke-width="2"` : `fill="#ffffff" stroke="#000000" stroke-opacity=".07" stroke-width="2"`;
+  const hair = `stroke="${fg}" stroke-opacity="${dark ? 0.24 : 0.14}" stroke-width="2"`;
+
+  // marca: logomarca em um "ícone" branco ou monograma (sem repetir o nome por extenso)
+  const L = 64, topY = 52;
+  const mark = d.logo
+    ? `<rect x="${L}" y="${topY}" width="250" height="100" rx="28" fill="#ffffff" stroke="#000000" stroke-opacity="${dark ? 0 : 0.08}" stroke-width="2"/><image href="${d.logo}" x="${L + 14}" y="${topY + 10}" width="222" height="80" preserveAspectRatio="xMidYMid meet"/>`
+    : `<rect x="${L}" y="${topY}" width="100" height="100" rx="28" fill="url(#ac)"/><text x="${L + 50}" y="${topY + 65}" text-anchor="middle" ${FONT} font-size="${initials(big || org).length > 1 ? 44 : 52}" font-weight="800" fill="${onColor(S)}">${escXml(initials(big || org))}</text>`;
+
+  const nameBlock = `<text x="${L}" y="248" ${FONT} font-size="${size(big, 64, 16)}" letter-spacing="-1" font-weight="800" fill="${fg}">${escXml(fit(big, 30))}</text>
+    <text x="${L}" y="294" ${FONT} font-size="${size(sub, 29, 34)}" font-weight="600" fill="${dark ? fg : mix(fg, '#ffffff', 0.35)}" ${dark ? 'fill-opacity=".9"' : ''}>${escXml(fit(sub, 46))}</text>`;
+
+  const kind = (t: string) => /^whats/i.test(t) ? 'wa' : /^tel/i.test(t) ? 'phone' : /@/.test(t) ? 'mail' : /^creci/i.test(t) ? 'badge' : 'pin';
+  const contacts = lines.map((raw, i) => {
+    const k = kind(raw), t = raw.replace(/^(tel(efone)?|whatsapp)\s*:?\s+/i, '');
+    const top = 338 + i * 56;
+    return `<rect x="${L}" y="${top}" width="44" height="44" rx="13" fill="${min ? S : IOS_TILE[k]}"/>${glyph(k, L + 10, top + 10, 24, '#ffffff')}
+    <text x="${L + 62}" y="${top + 31}" ${FONT} font-size="${size(t, 29, 24).toFixed(1)}" font-weight="600" fill="${fg}">${escXml(fit(t, 38))}</text>`;
+  }).join('');
+
+  // coluna da direita: cartão de serviços + cartão do QR Code
+  const px = 600, pw = 403, sy = 48, sh = 312, qy = 376, qh = 167;
+  const panels = min
+    ? `<line x1="${px - 22}" y1="56" x2="${px - 22}" y2="${H - 56}" ${hair}/>`
+    : `<rect x="${px}" y="${sy}" width="${pw}" height="${sh}" rx="40" ${glass}/><rect x="${px}" y="${qy}" width="${pw}" height="${qh}" rx="40" ${glass}/>`;
+  const title = (C.services_title || 'Nossos serviços').toUpperCase();
+  const header = `${glyph('list', px + 28, sy + 30, 30, S, 2)}<text x="${px + 70}" y="${sy + 54}" ${FONT} font-size="22" font-weight="800" letter-spacing="1.5" fill="${fg}" fill-opacity=".8">${escXml(fit(title, 22))}</text><line x1="${px + 28}" y1="${sy + 76}" x2="${px + pw - 28}" y2="${sy + 76}" ${hair}/>`;
+  const avail = sh - 76 - 18;
+  const rowH = (n: number, fs: number) => 14 + Math.round(fs * 0.74) + (n - 1) * (fs + 6) + 19; // respiro igual acima e abaixo do texto
+  let f = 26, rows: string[][] = [];
+  for (const cand of [26, 24, 22]) {
+    f = cand; rows = services.map((t) => wrap(t, Math.floor(318 / (cand * 0.56))));
+    if (rows.reduce((s, r) => s + rowH(r.length, cand), 0) <= avail) break;
+  }
+  let yy = sy + 80;
+  const items = services.map((t, i) => {
+    const ls = rows[i]!, h = rowH(ls.length, f), base = yy + 14 + Math.round(f * 0.74);
+    const out = `<g><title>${escXml(t)}</title><circle cx="${px + 38}" cy="${base - f * 0.32}" r="7" fill="${S}"/>${ls.map((l, j) => `<text x="${px + 62}" y="${base + j * (f + 6)}" ${FONT} font-size="${f}" font-weight="600" fill="${fg}">${escXml(l)}</text>`).join('')}${i < services.length - 1 ? `<line x1="${px + 62}" y1="${yy + h}" x2="${px + pw - 28}" y2="${yy + h}" ${hair}/>` : ''}</g>`;
+    yy += h; return out;
+  }).join('');
+
+  const qb = 113, qt = qb + 24, qx = px + 22, qyy = qy + (qh - qt) / 2;
   const label = (C.button_label || 'Clique aqui').toUpperCase();
-  const bw = 200, bh = 54, bx = tx, by = qy + 6;
-  const button = `<a href="${escXml(d.url)}"><rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="27" fill="${S}"/><text x="${bx + bw / 2}" y="${by + 36}" text-anchor="middle" ${FONT} font-size="${size(label, 24, 12)}" font-weight="800" fill="${onColor(S)}">${escXml(fit(label, 18))}</text></a>`;
-  const body = `${bands}<g transform="translate(${layout === 'classico' ? 26 : 0},0)">${logoBox}${logo}</g>
-    <text x="${left}" y="262" ${FONT} font-size="${size(big, 54, 18)}" font-weight="800" fill="${fg}">${escXml(fit(big, 30))}</text>
-    <text x="${left}" y="306" ${FONT} font-size="${size(sub, 27, 36)}" fill="${subc}" ${dark ? 'fill-opacity=".9"' : 'font-weight="600"'}>${escXml(fit(sub, 48))}</text>
-    ${contacts}
-    ${panel}
-    <text x="${tx}" y="112" ${FONT} font-size="30" font-weight="800" fill="${head}" letter-spacing="1">${escXml(fit((C.services_title || 'Nossos serviços').toUpperCase(), 22))}</text>
-    ${items}
-    <rect x="${qx - 12}" y="${qy - 12}" width="${qb + 24}" height="${qb + 24}" rx="16" fill="#fff" stroke="${dark ? 'none' : '#e5e7eb'}" stroke-width="2"/>
-    ${qrSvgPaths(d.url, qx, qy, qb, dark ? '#111827' : P)}
-    ${button}
-    <text x="${tx}" y="${by + bh + 34}" ${FONT} font-size="20" fill="${fg}" fill-opacity=".85">ou aponte a câmera ›</text>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="${bg}"/>${body}</svg>`;
+  const bx = qx + qt + 20, bw = px + pw - 22 - bx, bh = 62, by = qy + 26;
+  const qr = `<rect x="${qx}" y="${qyy}" width="${qt}" height="${qt}" rx="22" fill="#ffffff" stroke="#000000" stroke-opacity="${dark ? 0 : 0.1}" stroke-width="2"/>${qrSvgPaths(d.url, qx + 12, qyy + 12, qb, '#111827')}`;
+  const button = `<a href="${escXml(d.url)}"><rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="31" fill="${S}"/><text x="${bx + bw / 2}" y="${by + 40}" text-anchor="middle" ${FONT} font-size="${size(label, 25, 11)}" font-weight="800" fill="${onColor(S)}">${escXml(fit(label, 18))}</text></a>
+    <text x="${bx + bw / 2}" y="${by + bh + 40}" text-anchor="middle" ${FONT} font-size="22" font-weight="500" fill="${fg}" fill-opacity=".82">ou aponte a câmera</text>`;
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${backdrop(bg, P, S, min, dark)}${mark}${nameBlock}${contacts}${panels}${header}${items}${qr}${button}</svg>`;
 }
