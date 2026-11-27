@@ -46,7 +46,7 @@ export default {
     } catch (e) {
       console.error('Falha ao atender a requisição:', (e as Error).message); // detalhes só no log (Observability)
       return unavailable(req, 'Serviço temporariamente indisponível', [],
-        'Não foi possível acessar o banco de dados. Tente de novo em instantes. Se persistir, confira a DATABASE_URL (Supabase, pooler porta 6543, com ?sslmode=no-verify) e os logs do Worker.');
+        'Não foi possível acessar o banco de dados. Tente de novo em instantes. Se persistir, confira a DATABASE_URL (Neon, com ?sslmode=require) e os logs do Worker.');
     } finally {
       ctx.waitUntil(pool.end().catch(() => {}));
     }

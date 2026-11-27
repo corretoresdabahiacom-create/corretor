@@ -51,7 +51,7 @@ class S3Storage implements Storage {
   async del(key: string) { const { m, c } = await this.sdk; await c.send(new m.DeleteObjectCommand({ Bucket: config.s3.bucket, Key: key })); }
 }
 
-/** Guarda os arquivos numa tabela do Postgres (bytea). Limite prático: a cota do banco (Supabase free ≈ 500 MB). */
+/** Guarda os arquivos numa tabela do Postgres (bytea). Limite prático: a cota do banco (Neon free ≈ 0,5 GB). */
 class DbStorage implements Storage {
   private org(key: string) { if (!SAFE_KEY.test(key)) throw new Error('chave inválida'); return key.split('/')[0]; }
   async put(key: string, data: Buffer, mime: string) {
