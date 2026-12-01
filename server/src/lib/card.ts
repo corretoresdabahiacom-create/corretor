@@ -73,16 +73,27 @@ export function renderCard(side: 'front' | 'back', layout: Brand['card_layout'],
 }
 
 // ---------- modelo "Fluxo" (personalizado): fundo claro, emblema casa + infinito em degradê, nome em duas cores ----------
-/** Emblema (telhado com chaminé sobre um laço infinito) desenhado em degradê da cor principal para a de destaque. */
-export function emblemPaths(cx: number, cy: number, w: number, grad: string) {
-  const a = w / 2, h = w * 0.2, sw = Math.max(4, w * 0.062);
-  const loop = `M${cx},${cy} C${cx + a * 0.35},${cy - h * 1.6} ${cx + a},${cy - h * 1.5} ${cx + a},${cy} C${cx + a},${cy + h * 1.5} ${cx + a * 0.35},${cy + h * 1.6} ${cx},${cy} C${cx - a * 0.35},${cy - h * 1.6} ${cx - a},${cy - h * 1.5} ${cx - a},${cy} C${cx - a},${cy + h * 1.5} ${cx - a * 0.35},${cy + h * 1.6} ${cx},${cy} Z`;
-  const top = cy - w * 0.44, ry = cy + h * 0.1, leg = a * 0.55;
-  const roof = `M${cx - leg},${ry} L${cx},${top} L${cx + leg},${ry}`;
-  const at = (fx: number) => top + (ry - top) * (fx / leg); // altura do telhado à direita, a fx do centro
-  const x1 = a * 0.24, x2 = a * 0.36, capY = top + (ry - top) * 0.12;
-  const ch = `M${cx + x1},${at(x1)} L${cx + x1},${capY} L${cx + x2},${capY} L${cx + x2},${at(x2)}`;
-  return `<g fill="none" stroke="url(#${grad})" stroke-width="${sw.toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"><path d="${loop}"/><path d="${roof}"/><path d="${ch}" stroke-width="${(sw * 0.75).toFixed(1)}"/></g>`;
+/** Emblema: casa (telhado com beiral, paredes, porta e chaminé) apoiada num laço infinito, em degradê.
+ *  (cx, cy) é o centro visual do conjunto; w é a largura do laço. Altura total ≈ 0,82·w. */
+export function emblemPaths(cx: number, cy: number, w: number, grad: string, colors?: [string, string]) {
+  const a = w / 2, h = w * 0.17, half = h * 1.2, sw = Math.max(4, w * 0.058);
+  const wallH = a * 0.44, roofH = a * 0.42, total = roofH + wallH + half * 2;
+  const top = cy - total / 2, eave = top + roofH, base = eave + wallH, ly = base + half; // ly: centro do laço
+  const loop = `M${cx},${ly} C${cx + a * 0.35},${ly - h * 1.6} ${cx + a},${ly - h * 1.5} ${cx + a},${ly} C${cx + a},${ly + h * 1.5} ${cx + a * 0.35},${ly + h * 1.6} ${cx},${ly} C${cx - a * 0.35},${ly - h * 1.6} ${cx - a},${ly - h * 1.5} ${cx - a},${ly} C${cx - a},${ly + h * 1.5} ${cx - a * 0.35},${ly + h * 1.6} ${cx},${ly} Z`;
+  const ex = a * 0.5, wx = a * 0.34; // beiral e paredes
+  const roof = `M${cx - ex},${eave + roofH * 0.12} L${cx},${top} L${cx + ex},${eave + roofH * 0.12}`;
+  const walls = `M${cx - wx},${eave - roofH * 0.08} L${cx - wx},${base} M${cx + wx},${eave - roofH * 0.08} L${cx + wx},${base}`;
+  const dw = a * 0.11, dh = wallH * 0.58; // porta (retângulo) + janela redonda
+  const door = `M${cx - dw},${base} L${cx - dw},${base - dh} L${cx + dw},${base - dh} L${cx + dw},${base}`;
+  const win = `M${cx},${eave - roofH * 0.42} m-${a * 0.065},0 a${a * 0.065},${a * 0.065} 0 1 0 ${a * 0.13},0 a${a * 0.065},${a * 0.065} 0 1 0 -${a * 0.13},0`;
+  const roofAt = (x: number) => top + (eave + roofH * 0.12 - top) * (x / ex);
+  const c1 = a * 0.2, c2 = a * 0.31, cap = top + roofH * 0.18;
+  const ch = `M${cx + c1},${roofAt(c1)} L${cx + c1},${cap} L${cx + c2},${cap} L${cx + c2},${roofAt(c2)}`;
+  // degradê contínuo da esquerda para a direita do emblema inteiro (e não peça por peça)
+  const gid = `${grad}E${Math.round(cx)}${Math.round(cy)}`;
+  const st = (c: string) => (c.startsWith('var(') ? `style="stop-color:${c}"` : `stop-color="${c}"`);
+  const stops = colors ? `<stop offset="0" ${st(colors[0])}/><stop offset=".4" ${st(colors[0])}/><stop offset=".6" ${st(colors[1])}/><stop offset="1" ${st(colors[1])}/>` : '';
+  return `<defs><linearGradient id="${gid}" ${colors ? '' : `href="#${grad}" `}gradientUnits="userSpaceOnUse" x1="${(cx - a - sw).toFixed(1)}" y1="0" x2="${(cx + a + sw).toFixed(1)}" y2="0">${stops}</linearGradient></defs><g fill="none" stroke="url(#${gid})" stroke-width="${sw.toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"><path d="${loop}"/><path d="${walls}"/><path d="${roof}"/><path d="${door}" stroke-width="${(sw * 0.8).toFixed(1)}"/><path d="${win}" stroke-width="${(sw * 0.7).toFixed(1)}"/><path d="${ch}" stroke-width="${(sw * 0.8).toFixed(1)}"/></g>`;
 }
 /** Divide o nome em duas partes para colorir (2+ palavras: primeira | resto; uma palavra: ao meio). */
 export function splitWordmark(name: string): [string, string] {
@@ -113,7 +124,7 @@ function fluxFront(d: CardData): string {
   } else {
     const [a, b] = splitWordmark(big || org);
     const fs = size(a + b, 86, 11);
-    head = `${emblemPaths(cx, 168, 250, 'fx')}<text x="${cx}" y="330" text-anchor="middle" ${FONT} font-size="${fs.toFixed(1)}" font-weight="800" letter-spacing="${(fs * 0.04).toFixed(1)}"><tspan fill="${P}">${escXml(a)}</tspan><tspan fill="${S}">${escXml(b)}</tspan></text>
+    head = `${emblemPaths(cx, 158, 232, 'fx', [P, S])}<text x="${cx}" y="330" text-anchor="middle" ${FONT} font-size="${fs.toFixed(1)}" font-weight="800" letter-spacing="${(fs * 0.04).toFixed(1)}"><tspan fill="${P}">${escXml(a)}</tspan><tspan fill="${S}">${escXml(b)}</tspan></text>
     ${tag ? `<text x="${cx}" y="378" text-anchor="middle" ${FONT} font-size="${size(tag, 27, 36).toFixed(1)}" font-weight="700" letter-spacing="2.2" fill="${fg}">${escXml(fit(tag, 60))}</text>` : ''}`;
     y0 = tag ? 428 : 388;
   }
@@ -134,7 +145,7 @@ function fluxBack(d: CardData): string {
   const box = 290, x = 92, y = (H - box) / 2 - 6, tx = x + box + 96;
   const fs = size(wa + wb, 58, 12);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="fx" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${P}"/><stop offset="1" stop-color="${S}"/></linearGradient></defs>
-<rect width="${W}" height="${H}" fill="${bg}"/>${emblemPaths(W - 140, 120, 150, 'fx').replace('<g ', '<g opacity=".18" ')}
+<rect width="${W}" height="${H}" fill="${bg}"/>${emblemPaths(W - 140, 120, 150, 'fx', [P, S]).replace('<g ', '<g opacity=".18" ')}
 <rect x="${x - 26}" y="${y - 26}" width="${box + 52}" height="${box + 52}" rx="44" fill="#ffffff" stroke="${fg}" stroke-opacity=".1" stroke-width="2"/>${qrSvgPaths(d.url, x, y, box, onColor(P) === '#ffffff' ? mix(P, '#000000', 0.35) : '#111827')}
 <text x="${tx}" y="214" ${FONT} font-size="${fs.toFixed(1)}" font-weight="800" letter-spacing="${(fs * 0.04).toFixed(1)}"><tspan fill="${P}">${escXml(wa)}</tspan><tspan fill="${S}">${escXml(wb)}</tspan></text>
 <text x="${tx}" y="282" ${FONT} font-size="40" font-weight="700" fill="${fg}">Veja nossos imóveis</text>
