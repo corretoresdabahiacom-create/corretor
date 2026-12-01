@@ -13,7 +13,7 @@ import { SOCIALS, SOCIAL_KINDS, normalizeSocial, socialList } from '../lib/cardL
 import { loadUserPhoto } from './cardDigital.js';
 import { isValidPhone, normalizePhone } from '../lib/validators.js';
 import { CONSENT_TEXT, bump, formToken, loadPublic } from './portal.js';
-import { DEFAULT_SITE, parseFilters, hasFilters, siteInput, siteOf, videosInput } from '../lib/site.js';
+import { DEFAULT_SITE, parseFilters, hasFilters, hoodSlug, siteInput, siteOf, videosInput } from '../lib/site.js';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { renderCompare, renderFavorites, renderHome, renderProperty, vcard, type SiteCtx } from '../lib/siteRender.js';
@@ -35,10 +35,10 @@ async function loadVitrine(slug: string) {
   const org = await q1<any>(`SELECT id,name,slug,plan,brand,site,public_name,public_whatsapp,public_badge FROM organizations WHERE slug=$1`, [slug]);
   if (!org) return null;
   const rows = await q<any>(
-    `SELECT p.id,p.public_code,p.latitude,p.longitude,p.show_exact_location,p.title,p.description,p.kind,p.subtype,p.purposes,p.location_tags,p.city,p.state,p.neighborhood,p.price_sale,p.price_rent,p.price_lease,p.show_price,p.area_total,p.area_unit,p.bedrooms,p.bathrooms,p.parking,p.featured,p.features,p.published_at,p.recurring_fees,p.area_built,jsonb_array_length(p.videos) AS video_count,
-       ARRAY(SELECT f.id FROM files f WHERE f.property_id=p.id AND f.category='foto' AND f.visibility='publico' ORDER BY f.is_cover DESC, f.position LIMIT 5) AS photo_ids,
-       (SELECT f.id FROM files f WHERE f.property_id=p.id AND f.category='foto' AND f.visibility='publico' ORDER BY f.is_cover DESC, f.position LIMIT 1) AS cover_id,
-       (SELECT count(*)::int FROM files f WHERE f.property_id=p.id AND f.category='foto' AND f.visibility='publico') AS photo_count
+    `SELECT p.id,p.public_code,p.latitude,p.longitude,p.show_exact_location,p.title,p.description,p.kind,p.subtype,p.purposes,p.location_tags,p.city,p.state,p.neighborhood,p.price_sale,p.price_rent,p.price_lease,p.show_price,p.area_total,p.area_unit,p.bedrooms,p.bathrooms,p.parking,p.featured,p.features,p.published_at,p.recurring_fees,p.price_drop,p.area_built,jsonb_array_length(p.videos) AS video_count,
+       ARRAY(SELECT f.id FROM files f WHERE f.property_id=p.id AND f.category='foto' AND f.visibility='publico' AND f.doc_type IS DISTINCT FROM 'planta' ORDER BY f.is_cover DESC, f.position LIMIT 5) AS photo_ids,
+       (SELECT f.id FROM files f WHERE f.property_id=p.id AND f.category='foto' AND f.visibility='publico' AND f.doc_type IS DISTINCT FROM 'planta' ORDER BY f.is_cover DESC, f.position LIMIT 1) AS cover_id,
+       (SELECT count(*)::int FROM files f WHERE f.property_id=p.id AND f.category='foto' AND f.visibility='publico' AND f.doc_type IS DISTINCT FROM 'planta') AS photo_count
      FROM properties p WHERE p.org_id=$1 AND p.published_at IS NOT NULL AND p.status='disponivel' ORDER BY p.featured DESC, p.published_at DESC LIMIT 200`, [org.id]);
   const brand = brandOf(org.brand);
   return { org, brand, site: siteOf(org.site, brand.layout), rows };
@@ -75,6 +75,18 @@ export async function vitrineRoutes(app: FastifyInstance) {
       await q(`INSERT INTO vitrine_stats(org_id,day,source,n) VALUES ($1,CURRENT_DATE,$2,1) ON CONFLICT (org_id,day,source) DO UPDATE SET n=vitrine_stats.n+1`, [v.org.id, source]);
     const html = renderHome(await ctxOf(v, preview), v.rows, f, formToken(`v:${v.org.slug}`), CONSENT_TEXT);
     return reply.header('cache-control', preview ? 'no-store' : 'public, max-age=60').type('text/html; charset=utf-8').send(html);
+  });
+
+  // Página própria de cada bairro (SEO local, como Zap/Zillow): /v/<imobiliária>/bairro/<bairro>
+  app.get('/v/:slug/bairro/:hood', rl(120, '1 minute'), async (req, reply) => {
+    const { slug, hood } = req.params as any;
+    const v = /^[a-z0-9-]{2,80}$/.test(slug) && /^[a-z0-9-]{1,80}$/.test(String(hood)) ? await loadVitrine(slug) : null;
+    const name = v?.rows.find((r) => r.neighborhood && hoodSlug(r.neighborhood) === hood)?.neighborhood;
+    if (!v || !name) return reply.code(404).type('text/html').send(NOT_FOUND(`Não há imóveis neste bairro agora. <a href="/v/${esc(String(slug))}">Ver todos os imóveis</a>`));
+    const rows = v.rows.filter((r) => r.neighborhood && hoodSlug(r.neighborhood) === hood);
+    const f = { ...parseFilters(req.query as any), bairro: undefined };
+    const html = renderHome(await ctxOf(v, false), rows, f, formToken(`v:${v.org.slug}`), CONSENT_TEXT, { hood: { name, slug: String(hood) }, allRows: v.rows });
+    return reply.header('cache-control', 'public, max-age=300').type('text/html; charset=utf-8').send(html);
   });
 
   app.get('/v/:slug/contato.vcf', rl(60, '1 minute'), async (req, reply) => {

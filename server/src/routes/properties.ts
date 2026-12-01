@@ -249,6 +249,18 @@ export async function propertyRoutes(app: FastifyInstance) {
     return { ...stripInternal(p, req.user!.role), owner, is_favorite: !!fav };
   });
 
+  /** "Baixou o preço" só conta depois de publicado; subir o preço apaga o aviso. undefined = nada mudou. */
+  function priceDrop(cur: any, p: any): { purpose: string; from: number; to: number; at: string } | null | undefined {
+    if (!cur.published_at) return undefined;
+    let up = false;
+    for (const [purpose, k] of [['venda', 'price_sale'], ['aluguel', 'price_rent']] as const) {
+      const o = Number(cur[k]), n = Number(p[k]);
+      if (!(o > 0) || !(n > 0) || o === n) continue;
+      if (n < o * 0.995) { const keep = cur.price_drop?.purpose === purpose && Number(cur.price_drop.from) > o ? Number(cur.price_drop.from) : o; return { purpose, from: keep, to: n, at: new Date().toISOString() }; }
+      up = true;
+    }
+    return up && cur.price_drop ? null : undefined;
+  }
   app.patch('/api/properties/:id', { preHandler: requirePerm('properties.write') }, async (req, reply) => {
     const { id } = req.params as { id: string };
     const cur = await q1('SELECT * FROM properties WHERE id=$1 AND org_id=$2', [id, req.user!.orgId]);
@@ -269,6 +281,8 @@ export async function propertyRoutes(app: FastifyInstance) {
         can(req.user!.role, 'properties.internal') ? (b.internal_notes ?? null) : cur.internal_notes, b.publish_authorized, b.show_exact_location, b.show_price, req.user!.id,
       ],
     );
+    const drop = priceDrop(cur, p);
+    if (drop !== undefined) { await q('UPDATE properties SET price_drop=$3 WHERE id=$1 AND org_id=$2', [id, req.user!.orgId, drop && JSON.stringify(drop)]); p.price_drop = drop; }
     if (cur.status !== p.status || cur.publish_authorized !== p.publish_authorized) {
       await audit(req, 'property.status_or_publish', 'property', id, { from: cur.status, to: p.status, publish: p.publish_authorized });
     }

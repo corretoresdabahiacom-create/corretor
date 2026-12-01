@@ -43,7 +43,8 @@ export async function loadPublic(code: string) {
             u.id AS broker_id, u.name AS broker_name, u.card_profile AS broker_card, EXISTS(SELECT 1 FROM user_photos up WHERE up.user_id=u.id) AS broker_photo
        FROM properties p JOIN organizations o ON o.id=p.org_id LEFT JOIN users u ON u.id=p.broker_user_id AND u.org_id=p.org_id AND u.active WHERE p.public_code=$1 AND p.published_at IS NOT NULL AND p.status<>'arquivado'`, [code]);
   if (!p) return null;
-  const photos = await q<any>(`SELECT id,caption,is_cover FROM files WHERE property_id=$1 AND category='foto' AND visibility='publico' ORDER BY is_cover DESC, position LIMIT 40`, [p.id]);
+  const allPh = await q<any>(`SELECT id,caption,is_cover,doc_type FROM files WHERE property_id=$1 AND category='foto' AND visibility='publico' ORDER BY is_cover DESC, position LIMIT 50`, [p.id]);
+  const photos = allPh.filter((f) => f.doc_type !== 'planta').slice(0, 40), plans = allPh.filter((f) => f.doc_type === 'planta').slice(0, 10);
   const vfiles = await q<any>(`SELECT id,caption,mime FROM files WHERE property_id=$1 AND category='video' AND visibility='publico' ORDER BY position, created_at LIMIT 3`, [p.id]);
   const rd = p.rural_details ?? {}; const cd = p.coastal_details ?? {};
   return {
@@ -62,6 +63,8 @@ export async function loadPublic(code: string) {
     videos: Array.isArray(p.videos) ? p.videos : [], org_slug: p.org_slug,
     video_files: vfiles.map((f) => ({ id: f.id, caption: f.caption, mime: f.mime, url: `/api/public/video/${f.id}` })),
     photos: photos.map((f) => ({ id: f.id, caption: f.caption, url: `/api/public/files/${f.id}` })),
+    plans: plans.map((f) => ({ id: f.id, caption: f.caption, url: `/api/public/files/${f.id}` })),
+    price_drop: p.show_price ? p.price_drop ?? null : null,
     agency: { name: p.public_name || p.org_name, whatsapp: p.public_whatsapp, badge: p.public_badge || p.plan === 'gratuito', slug: p.org_slug },
     _id: p.id, _org: p.org_id,
   };

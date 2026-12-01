@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { HEX } from './brand.js';
+import { mapPoint } from './geo.js';
 
 /** Configuração do site da vitrine, editável pela imobiliária. Tudo opcional: o que faltar usa o padrão. */
 export const SECTION_IDS = ['destaques', 'imoveis', 'servicos', 'sobre', 'videos', 'galeria', 'avaliacao', 'mapa', 'contato'] as const;
@@ -93,8 +94,26 @@ export function socialUrl(kind: 'instagram' | 'facebook', v: string): string | n
 }
 
 // ---------- filtros da lista de imóveis (usados no servidor; links compartilháveis) ----------
-export type Filters = { fin?: 'venda' | 'aluguel' | 'temporada' | 'arrendamento'; tipo?: string; cidade?: string; bairro?: string; zona?: 'urbano' | 'rural' | 'litoral'; min?: number; max?: number; quartos?: number; vagas?: number; area?: number; q?: string; ordem: 'recentes' | 'menor' | 'maior' | 'area' };
+export type Filters = { fin?: 'venda' | 'aluguel' | 'temporada' | 'arrendamento'; tipo?: string; cidade?: string; bairro?: string; zona?: 'urbano' | 'rural' | 'litoral'; min?: number; max?: number; quartos?: number; vagas?: number; area?: number; q?: string; poly?: [number, number][]; ordem: 'recentes' | 'menor' | 'maior' | 'area' };
 const num = (v: unknown, lo = 0, hi = 1e10) => { const d = String(v ?? '').split(',')[0].replace(/\D/g, ''); const n = Number(d); return d && Number.isFinite(n) && n >= lo && n <= hi ? n : undefined; };
+/** Área desenhada no mapa: "lat,lng;lat,lng;..." (3 a 24 pontos, 5 casas). Inválida = ignorada. */
+export function parsePoly(v: unknown): [number, number][] | undefined {
+  if (typeof v !== 'string' || v.length > 1200) return undefined;
+  const pts = v.split(';').map((x) => x.split(',').map(Number)).filter((x) => x.length === 2 && Number.isFinite(x[0]) && Number.isFinite(x[1]) && Math.abs(x[0]) <= 90 && Math.abs(x[1]) <= 180).map(([a, b]) => [Math.round(a * 1e5) / 1e5, Math.round(b * 1e5) / 1e5] as [number, number]);
+  return pts.length >= 3 && pts.length <= 24 ? pts : undefined;
+}
+export const polyParam = (p: [number, number][]) => p.map(([a, b]) => `${a},${b}`).join(';');
+/** Ponto dentro do polígono (raio cruzando as arestas). */
+export function inPoly(lat: number, lng: number, poly: [number, number][]) {
+  let ins = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [yi, xi] = poly[i], [yj, xj] = poly[j];
+    if ((yi > lat) !== (yj > lat) && lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) ins = !ins;
+  }
+  return ins;
+}
+/** "Vila Madalena" -> "vila-madalena" (endereço das páginas de bairro). */
+export const hoodSlug = (s: unknown) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80);
 export function parseFilters(qy: any): Filters {
   const s = (v: unknown, n = 80) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : undefined);
   const fin = s(qy.fin); const zona = s(qy.zona); const ordem = s(qy.ordem);
@@ -103,7 +122,7 @@ export function parseFilters(qy: any): Filters {
     tipo: s(qy.tipo, 40)?.match(/^[a-z_]+$/) ? s(qy.tipo, 40) : undefined, cidade: s(qy.cidade), bairro: s(qy.bairro),
     zona: ['urbano', 'rural', 'litoral'].includes(zona!) ? (zona as Filters['zona']) : undefined,
     min: num(qy.min), max: num(qy.max), quartos: num(qy.quartos, 0, 20), vagas: num(qy.vagas, 0, 20), area: num(qy.area),
-    q: s(qy.q, 60), ordem: (['recentes', 'menor', 'maior', 'area'].includes(ordem!) ? ordem : 'recentes') as Filters['ordem'],
+    q: s(qy.q, 60), poly: parsePoly(qy.poly), ordem: (['recentes', 'menor', 'maior', 'area'].includes(ordem!) ? ordem : 'recentes') as Filters['ordem'],
   };
 }
 export const hasFilters = (f: Filters) => Object.entries(f).some(([k, v]) => k !== 'ordem' && v !== undefined) || f.ordem !== 'recentes';
@@ -122,6 +141,7 @@ export function filterProps<T extends Record<string, any>>(rows: T[], f: Filters
     if (f.tipo && p.subtype !== f.tipo) return false;
     if (f.cidade && norm(p.city) !== norm(f.cidade)) return false;
     if (f.bairro && norm(p.neighborhood) !== norm(f.bairro)) return false;
+    if (f.poly) { const m = mapPoint(p); if (!m || !inPoly(m.lat, m.lng, f.poly)) return false; }
     if (f.zona === 'litoral' && !(p.location_tags ?? []).includes('litoral')) return false;
     if ((f.zona === 'urbano' || f.zona === 'rural') && p.kind !== f.zona) return false;
     if (f.min != null || f.max != null) { const pr = priceFor(p, f.fin); if (pr == null || (f.min != null && pr < f.min) || (f.max != null && pr > f.max)) return false; }

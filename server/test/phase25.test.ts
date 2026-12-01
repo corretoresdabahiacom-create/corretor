@@ -47,7 +47,7 @@ describe('Fase 25 — recursos dos grandes portais', () => {
     expect(h).toContain(`Código ${code.toUpperCase()}`);
     expect(h).toContain('class="nw">Novo');
     expect(h).toContain('class="mbar"'); expect(h).toContain('data-visit');
-    expect(h).toContain(`?bairro=Barra&amp;cidade=Salvador`.replace('&amp;', '&'));
+    expect(h).toContain(`/v/${slug}/bairro/barra"`);
     const lds = [...h.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
     const listing = lds.flat().find((x: any) => x['@type'] === 'RealEstateListing');
     expect(listing.offers.price).toBe(2000); expect(listing.offers.priceCurrency).toBe('BRL');
@@ -74,7 +74,7 @@ describe('Fase 25 — recursos dos grandes portais', () => {
     expect(hs).toContain('Preço/m²'); expect(hs).toMatch(/R\$\s?5\.000/);
     const home = (await page(`/v/${slug}`)).body;
     expect(home).toContain('class="m2"');
-    expect(home).toContain('Explore por bairro'); expect(home).toContain('?bairro=Pituba');
+    expect(home).toContain('Explore por bairro'); expect(home).toContain(`/v/${slug}/bairro/pituba`);
     expect(home).toContain('Busque por característica'); expect(home).toContain('?q=Piscina');
     expect(home).toContain('id="vistos"');
     expect(home).toContain('name="bairro"');

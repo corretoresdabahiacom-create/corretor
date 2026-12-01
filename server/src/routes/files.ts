@@ -167,12 +167,15 @@ export async function fileRoutes(app: FastifyInstance) {
     const f = await loadFile(req, reply); if (!f) return;
     const owner: Owner = f.property_id ? { column: 'property_id', id: f.property_id } : f.person_id ? { column: 'person_id', id: f.person_id } : { column: 'contract_id', id: f.contract_id };
     if (!writePerm(owner, f.category).every((p) => can(req.user!.role, p))) return reply.code(403).send({ error: 'Você não tem permissão para esta ação.' });
-    const b = z.object({ caption: z.string().max(200).nullable().optional(), position: z.number().int().min(0).optional(), is_cover: z.literal(true).optional(), visibility: z.enum(['privado', 'publico']).optional() }).parse(req.body);
+    const b = z.object({ caption: z.string().max(200).nullable().optional(), position: z.number().int().min(0).optional(), is_cover: z.literal(true).optional(), visibility: z.enum(['privado', 'publico']).optional(), plan: z.boolean().optional() }).parse(req.body);
+    if (b.plan !== undefined && f.category !== 'foto') return reply.code(400).send({ error: 'Só fotos podem ser marcadas como planta baixa.' });
+    if (b.plan && (f.is_cover || b.is_cover)) return reply.code(400).send({ error: 'A capa não pode ser planta baixa. Escolha outra foto como capa antes.' });
+    if (b.is_cover && f.doc_type === 'planta') return reply.code(400).send({ error: 'Planta baixa não pode ser capa.' });
     if (b.visibility === 'publico' && f.category === 'documento') return reply.code(400).send({ error: 'Somente fotos e vídeos podem ser públicos.' });
     if (b.is_cover && f.category !== 'foto') return reply.code(400).send({ error: 'Somente fotos podem ser capa.' });
     const row = await tx(async (c) => {
       if (b.is_cover) await c.query(`UPDATE files SET is_cover=false WHERE org_id=$1 AND property_id=$2`, [req.user!.orgId, f.property_id]);
-      return (await c.query(`UPDATE files SET caption=COALESCE($3,caption), position=COALESCE($4,position), is_cover=COALESCE($5,is_cover), visibility=COALESCE($6,visibility) WHERE id=$1 AND org_id=$2 RETURNING *`, [f.id, req.user!.orgId, b.caption === undefined ? null : b.caption, b.position ?? null, b.is_cover ?? null, b.visibility ?? null])).rows[0];
+      return (await c.query(`UPDATE files SET caption=COALESCE($3,caption), position=COALESCE($4,position), is_cover=COALESCE($5,is_cover), visibility=COALESCE($6,visibility), doc_type=CASE WHEN $7::boolean IS NULL THEN doc_type WHEN $7 THEN 'planta' ELSE NULL END WHERE id=$1 AND org_id=$2 RETURNING *`, [f.id, req.user!.orgId, b.caption === undefined ? null : b.caption, b.position ?? null, b.is_cover ?? null, b.visibility ?? null, b.plan ?? null])).rows[0];
     });
     await audit(req, 'file.update', 'file', f.id, b);
     return pub(row);
@@ -184,7 +187,7 @@ export async function fileRoutes(app: FastifyInstance) {
     if (!writePerm(owner, f.category).every((p) => can(req.user!.role, p))) return reply.code(403).send({ error: 'Você não tem permissão para esta ação.' });
     await tx(async (c) => {
       await c.query('DELETE FROM files WHERE id=$1 AND org_id=$2', [f.id, req.user!.orgId]);
-      if (f.is_cover) await c.query(`UPDATE files SET is_cover=true WHERE id=(SELECT id FROM files WHERE org_id=$1 AND property_id=$2 AND category='foto' ORDER BY position LIMIT 1)`, [req.user!.orgId, f.property_id]);
+      if (f.is_cover) await c.query(`UPDATE files SET is_cover=true WHERE id=(SELECT id FROM files WHERE org_id=$1 AND property_id=$2 AND category='foto' AND doc_type IS DISTINCT FROM 'planta' ORDER BY position LIMIT 1)`, [req.user!.orgId, f.property_id]);
     });
     await storage().del(f.storage_key).catch(() => {});
     await audit(req, 'file.delete', 'file', f.id);
