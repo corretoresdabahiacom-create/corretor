@@ -74,23 +74,45 @@ export async function fetchNearby(lat: number, lng: number, fetcher: typeof fetc
 }
 
 // ---------- horários de visita ----------
-// Horário de Brasília (sem horário de verão desde 2019). Seg–sex 9h–18h, sábado 9h–13h, visitas de 1 hora.
-export const VISIT_HOURS: Record<number, [number, number]> = { 1: [9, 18], 2: [9, 18], 3: [9, 18], 4: [9, 18], 5: [9, 18], 6: [9, 13] };
+// Horário de Brasília (sem horário de verão desde 2019). Cada corretor define os próprios dias e horas.
+export type VisitHours = { enabled: boolean; days: Record<string, [string, string] | null>; duration: 30 | 45 | 60 | 90; notice: number; gap: number };
+export const DEFAULT_VISIT_HOURS: VisitHours = {
+  enabled: true, duration: 60, notice: 2, gap: 0,
+  days: { 0: null, 1: ['09:00', '18:00'], 2: ['09:00', '18:00'], 3: ['09:00', '18:00'], 4: ['09:00', '18:00'], 5: ['09:00', '18:00'], 6: ['09:00', '13:00'] },
+};
+const HM = /^([01]\d|2[0-3]):[0-5]\d$/;
+const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+/** Lê a configuração salva (ou o padrão), descartando valores inválidos. */
+export function visitHoursOf(raw: any): VisitHours {
+  const d = DEFAULT_VISIT_HOURS, r = raw && typeof raw === 'object' ? raw : {};
+  const days: VisitHours['days'] = {};
+  for (let i = 0; i < 7; i++) {
+    const v = r.days && i in r.days ? r.days[i] : d.days[i];
+    days[i] = Array.isArray(v) && HM.test(v[0]) && HM.test(v[1]) && mins(v[1]) > mins(v[0]) ? [v[0], v[1]] : null;
+  }
+  return {
+    enabled: r.enabled === undefined ? d.enabled : !!r.enabled, days,
+    duration: ([30, 45, 60, 90] as const).includes(r.duration) ? r.duration : d.duration,
+    notice: Number.isInteger(r.notice) && r.notice >= 0 && r.notice <= 72 ? r.notice : d.notice,
+    gap: Number.isInteger(r.gap) && r.gap >= 0 && r.gap <= 60 ? r.gap : d.gap,
+  };
+}
 const TZ = '-03:00';
-export const slotStart = (date: string, hour: number) => new Date(`${date}T${String(hour).padStart(2, '0')}:00:00${TZ}`);
-/** Horários livres num dia: tira os ocupados (eventos do corretor) e os que começam em menos de 2 horas. */
-export function freeSlots(date: string, busy: { starts_at: any; ends_at: any }[], now = new Date()): string[] {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return [];
+export const slotStart = (date: string, time: string) => new Date(`${date}T${time}:00${TZ}`);
+/** Horários livres num dia, pela agenda do corretor: tira os ocupados (com intervalo entre visitas) e os sem antecedência mínima. */
+export function freeSlots(date: string, busy: { starts_at: any; ends_at: any }[], now = new Date(), cfg: VisitHours = DEFAULT_VISIT_HOURS): string[] {
+  if (!cfg.enabled || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return [];
   const d = new Date(`${date}T12:00:00${TZ}`);
   if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== date) return [];
-  const hours = VISIT_HOURS[d.getUTCDay()];
-  if (!hours) return [];
-  const out: string[] = [];
-  for (let h = hours[0]; h < hours[1]; h++) {
-    const s = slotStart(date, h), e = new Date(s.getTime() + 3600000);
-    if (s.getTime() < now.getTime() + 2 * 3600000) continue;
-    if (busy.some((b) => new Date(b.starts_at) < e && new Date(b.ends_at) > s)) continue;
-    out.push(`${String(h).padStart(2, '0')}:00`);
+  const win = cfg.days[d.getUTCDay()];
+  if (!win) return [];
+  const out: string[] = [], step = cfg.duration, gap = cfg.gap * 60000;
+  for (let m = mins(win[0]); m + step <= mins(win[1]); m += step) {
+    const s = slotStart(date, hm(m)), e = new Date(s.getTime() + step * 60000);
+    if (s.getTime() < now.getTime() + cfg.notice * 3600000) continue;
+    if (busy.some((b) => new Date(b.starts_at).getTime() < e.getTime() + gap && new Date(b.ends_at).getTime() + gap > s.getTime())) continue;
+    out.push(hm(m));
   }
   return out;
 }

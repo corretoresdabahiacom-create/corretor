@@ -22,6 +22,7 @@ import m18 from './migrations/018_property_alerts.sql';
 import m19 from './migrations/019_card_photos.sql';
 import m20 from './migrations/020_price_drop_plans.sql';
 import m21 from './migrations/021_proposals_tour_nearby.sql';
+import m22 from './migrations/022_visit_hours_card_style.sql';
 
 export const bundledMigrations: Migration[] = [
   { name: '001_core.sql', sql: m01 },
@@ -45,4 +46,5 @@ export const bundledMigrations: Migration[] = [
   { name: '019_card_photos.sql', sql: m19 },
   { name: '020_price_drop_plans.sql', sql: m20 },
   { name: '021_proposals_tour_nearby.sql', sql: m21 },
+  { name: '022_visit_hours_card_style.sql', sql: m22 },
 ];

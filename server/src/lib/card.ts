@@ -68,7 +68,79 @@ function backdrop(bg: string, P: string, S: string, flat: boolean, dark: boolean
 }
 
 export function renderCard(side: 'front' | 'back', layout: Brand['card_layout'], d: CardData): string {
+  if (layout === 'fluxo') return side === 'back' ? fluxBack(d) : fluxFront(d);
   return side === 'back' ? renderBack(layout, d) : renderFront(layout, d);
+}
+
+// ---------- modelo "Fluxo" (personalizado): fundo claro, emblema casa + infinito em degradê, nome em duas cores ----------
+/** Emblema (telhado com chaminé sobre um laço infinito) desenhado em degradê da cor principal para a de destaque. */
+export function emblemPaths(cx: number, cy: number, w: number, grad: string) {
+  const a = w / 2, h = w * 0.2, sw = Math.max(4, w * 0.062);
+  const loop = `M${cx},${cy} C${cx + a * 0.35},${cy - h * 1.6} ${cx + a},${cy - h * 1.5} ${cx + a},${cy} C${cx + a},${cy + h * 1.5} ${cx + a * 0.35},${cy + h * 1.6} ${cx},${cy} C${cx - a * 0.35},${cy - h * 1.6} ${cx - a},${cy - h * 1.5} ${cx - a},${cy} C${cx - a},${cy + h * 1.5} ${cx - a * 0.35},${cy + h * 1.6} ${cx},${cy} Z`;
+  const top = cy - w * 0.44, ry = cy + h * 0.1, leg = a * 0.55;
+  const roof = `M${cx - leg},${ry} L${cx},${top} L${cx + leg},${ry}`;
+  const at = (fx: number) => top + (ry - top) * (fx / leg); // altura do telhado à direita, a fx do centro
+  const x1 = a * 0.24, x2 = a * 0.36, capY = top + (ry - top) * 0.12;
+  const ch = `M${cx + x1},${at(x1)} L${cx + x1},${capY} L${cx + x2},${capY} L${cx + x2},${at(x2)}`;
+  return `<g fill="none" stroke="url(#${grad})" stroke-width="${sw.toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"><path d="${loop}"/><path d="${roof}"/><path d="${ch}" stroke-width="${(sw * 0.75).toFixed(1)}"/></g>`;
+}
+/** Divide o nome em duas partes para colorir (2+ palavras: primeira | resto; uma palavra: ao meio). */
+export function splitWordmark(name: string): [string, string] {
+  const t = name.trim().toUpperCase(), w = t.split(/\s+/);
+  if (w.length > 1) return [w[0]!, ' ' + w.slice(1).join(' ')];
+  const m = Math.ceil(t.length / 2); return [t.slice(0, m), t.slice(m)];
+}
+function fluxFront(d: CardData): string {
+  const P = d.brand.primary, C = d.brand.card, S = C.accent || d.brand.secondary;
+  const bg = C.bg || '#f6f6f3', fg = C.fg || '#1f2a33', soft = mix(fg, bg, 0.35);
+  const corretor = (d.headline ?? 'imobiliaria') === 'corretor';
+  const person = (d.name ?? '').trim(), org = (d.orgName ?? '').trim();
+  const big = (C.headline_text || (corretor ? person : org)).trim();
+  const tag = (C.sub_text || d.brand.tagline || (d.services ?? []).slice(0, 2).join(' • ')).toUpperCase();
+  const who = corretor ? [d.title || 'Corretor de imóveis', same(org, person) ? '' : org] : [same(person, org) ? '' : person, d.title || 'Corretor de imóveis'];
+  const zap = d.whatsapp || d.phone;
+  const line1 = [...who.filter(Boolean), zap && `zap ${zap}`].filter(Boolean).join(' - ');
+  const line2 = [d.whatsapp && d.phone && d.phone !== d.whatsapp ? `tel ${d.phone}` : '', d.email, d.creci && `CRECI ${d.creci}`].filter(Boolean).join('  ·  ');
+  const cx = 622;
+  // QR Code no canto superior esquerdo, com legenda
+  const qt = 190, qx = 40, qy = 40, qb = qt - 26;
+  const qr = `<a href="${escXml(d.url)}"><rect x="${qx}" y="${qy}" width="${qt}" height="${qt}" rx="24" fill="#ffffff" stroke="${fg}" stroke-opacity=".1" stroke-width="2"/>${qrSvgPaths(d.url, qx + 13, qy + 13, qb, onColor(P) === '#ffffff' ? mix(P, '#000000', 0.35) : '#111827')}</a>
+  <text x="${qx + qt / 2}" y="${qy + qt + 34}" text-anchor="middle" ${FONT} font-size="20" font-weight="700" letter-spacing="1.5" fill="${soft}">ACESSE O SITE</text>`;
+  const photo = d.photo ? `<defs><clipPath id="fxp"><circle cx="${W - 112}" cy="112" r="66"/></clipPath></defs><circle cx="${W - 112}" cy="112" r="73" fill="url(#fx)"/><circle cx="${W - 112}" cy="112" r="67" fill="#ffffff"/><image href="${d.photo}" x="${W - 178}" y="46" width="132" height="132" preserveAspectRatio="xMidYMid slice" clip-path="url(#fxp)"/>` : '';
+  let head: string, y0: number;
+  if (d.logo) {
+    head = `<image href="${d.logo}" x="${cx - 260}" y="34" width="520" height="250" preserveAspectRatio="xMidYMid meet"/>`; y0 = 330;
+  } else {
+    const [a, b] = splitWordmark(big || org);
+    const fs = size(a + b, 86, 11);
+    head = `${emblemPaths(cx, 168, 250, 'fx')}<text x="${cx}" y="330" text-anchor="middle" ${FONT} font-size="${fs.toFixed(1)}" font-weight="800" letter-spacing="${(fs * 0.04).toFixed(1)}"><tspan fill="${P}">${escXml(a)}</tspan><tspan fill="${S}">${escXml(b)}</tspan></text>
+    ${tag ? `<text x="${cx}" y="378" text-anchor="middle" ${FONT} font-size="${size(tag, 27, 36).toFixed(1)}" font-weight="700" letter-spacing="2.2" fill="${fg}">${escXml(fit(tag, 60))}</text>` : ''}`;
+    y0 = tag ? 428 : 388;
+  }
+  const t1 = line1 ? `<text x="${cx}" y="${y0}" text-anchor="middle" ${FONT} font-size="${size(line1, 26, 54).toFixed(1)}" font-weight="500" fill="${soft}">${escXml(fit(line1, 80))}</text>` : '';
+  const t2 = line2 ? `<text x="${cx}" y="${y0 + 38}" text-anchor="middle" ${FONT} font-size="${size(line2, 22, 60).toFixed(1)}" font-weight="500" fill="${soft}">${escXml(fit(line2, 86))}</text>` : '';
+  const socials = (d.socials ?? []).slice(0, 8), n = socials.length, gap = 56, sx = cx - ((n - 1) * gap) / 2 - 21;
+  const sy = Math.min(y0 + (line2 ? 66 : 30), H - 72);
+  const row = socials.map((sc, i) => `<a href="${escXml(sc.url)}"><rect x="${sx + i * gap}" y="${sy}" width="42" height="42" rx="12" fill="url(#fx)"/>${glyph(sc.kind, sx + i * gap + 9, sy + 9, 24, '#ffffff', 2)}</a>`).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="fx" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${P}"/><stop offset="1" stop-color="${S}"/></linearGradient>
+<radialGradient id="fl" cx=".5" cy=".35" r=".7"><stop offset="0" stop-color="#ffffff" stop-opacity=".9"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient></defs>
+<rect width="${W}" height="${H}" fill="${bg}"/><rect width="${W}" height="${H}" fill="url(#fl)"/>${qr}${photo}${head}${t1}${t2}${row}<rect y="${H - 12}" width="${W}" height="12" fill="url(#fx)"/></svg>`;
+}
+function fluxBack(d: CardData): string {
+  const P = d.brand.primary, C = d.brand.card, S = C.accent || d.brand.secondary;
+  const bg = C.bg || '#f6f6f3', fg = C.fg || '#1f2a33', soft = mix(fg, bg, 0.35);
+  const shortUrl = d.url.replace(/^https?:\/\//, '').replace(/\?.*$/, '').replace(/\/$/, '');
+  const [wa, wb] = splitWordmark((C.headline_text || d.orgName).trim());
+  const box = 290, x = 92, y = (H - box) / 2 - 6, tx = x + box + 96;
+  const fs = size(wa + wb, 58, 12);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="fx" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${P}"/><stop offset="1" stop-color="${S}"/></linearGradient></defs>
+<rect width="${W}" height="${H}" fill="${bg}"/>${emblemPaths(W - 140, 120, 150, 'fx').replace('<g ', '<g opacity=".18" ')}
+<rect x="${x - 26}" y="${y - 26}" width="${box + 52}" height="${box + 52}" rx="44" fill="#ffffff" stroke="${fg}" stroke-opacity=".1" stroke-width="2"/>${qrSvgPaths(d.url, x, y, box, onColor(P) === '#ffffff' ? mix(P, '#000000', 0.35) : '#111827')}
+<text x="${tx}" y="214" ${FONT} font-size="${fs.toFixed(1)}" font-weight="800" letter-spacing="${(fs * 0.04).toFixed(1)}"><tspan fill="${P}">${escXml(wa)}</tspan><tspan fill="${S}">${escXml(wb)}</tspan></text>
+<text x="${tx}" y="282" ${FONT} font-size="40" font-weight="700" fill="${fg}">Veja nossos imóveis</text>
+<text x="${tx}" y="332" ${FONT} font-size="${size(shortUrl, 28, 30).toFixed(1)}" font-weight="600" fill="${P}">${escXml(fit(shortUrl, 48))}</text>
+<text x="${tx}" y="380" ${FONT} font-size="25" fill="${soft}">Aponte a câmera para o QR Code</text>
+<rect y="${H - 12}" width="${W}" height="12" fill="url(#fx)"/></svg>`;
 }
 
 function renderBack(layout: Brand['card_layout'], d: CardData): string {

@@ -5,7 +5,7 @@ import { ApiError, get, patch, upload, del } from '../api';
 import { useSession } from '../session';
 import { Async, Field, useAsync, useToast } from '../ui';
 
-const LAYOUTS: [string, string][] = [['classico', 'Clássico'], ['moderno', 'Moderno'], ['minimal', 'Minimalista']];
+const LAYOUTS: [string, string][] = [['fluxo', 'Personalizado (Fluxo)'], ['classico', 'Clássico'], ['moderno', 'Moderno'], ['minimal', 'Minimalista']];
 
 function BrandForm({ data, reload }: { data: any; reload: () => void }) {
   const toast = useToast(); const file = useRef<HTMLInputElement>(null);
@@ -20,6 +20,10 @@ function BrandForm({ data, reload }: { data: any; reload: () => void }) {
         <button className="btn small" onClick={() => file.current?.click()}>{data.has_logo ? 'Trocar logomarca' : 'Enviar logomarca'}</button>
         {data.has_logo && <button className="btn small danger" onClick={async () => { await del('/api/brand/logo'); reload(); }}>Remover</button>}</div>
       <p className="small muted">PNG, JPG ou WebP até 2 MB. Fundo transparente (PNG) fica melhor.</p>
+      <div className="card stack" style={{ background: 'var(--bg)' }}><b>Modelo personalizado “Fluxo”</b>
+        <p className="small muted">Estilo da logomarca azul-petróleo e coral: fundo claro, emblema casa + infinito, nome em duas cores e detalhes em degradê. Aplica no cartão de toda a equipe e no site.</p>
+        <div className="chips"><button className="btn small primary" disabled={busy} onClick={async () => { setBusy(true); setErr(''); try { await patch('/api/brand', { primary: '#2b6f87', secondary: '#e1744f', card_layout: 'fluxo' }); await patch('/api/site', { theme: { style: 'fluxo', bg: '#f6f6f3', text: '#1f2a33', header: 'claro' } }); toast('Modelo Fluxo aplicado no cartão e no site'); reload(); } catch (e) { setErr(e instanceof ApiError ? e.message : 'Erro'); } finally { setBusy(false); } }}>Aplicar com as cores da logo</button>
+          <button className="btn small" disabled={busy} onClick={async () => { setBusy(true); setErr(''); try { await patch('/api/brand', { primary: b.primary, secondary: b.secondary, card_layout: 'fluxo' }); await patch('/api/site', { theme: { style: 'fluxo' } }); toast('Modelo Fluxo aplicado com as suas cores'); reload(); } catch (e) { setErr(e instanceof ApiError ? e.message : 'Erro'); } finally { setBusy(false); } }}>Aplicar com as cores atuais</button></div></div>
       <div className="grid g2">
         <Field label="Cor principal"><input type="color" value={b.primary} onChange={(e) => set('primary', e.target.value)} style={{ height: 44 }} /></Field>
         <Field label="Cor de destaque"><input type="color" value={b.secondary} onChange={(e) => set('secondary', e.target.value)} style={{ height: 44 }} /></Field>
@@ -85,7 +89,8 @@ function MyCard({ data, reload }: { data: any; reload: () => void }) {
             <p className="small muted">Link com seus contatos e redes. Quem abrir toca nos ícones para ligar, chamar no WhatsApp, enviar e-mail ou abrir o Instagram e o site, e ainda pode salvar o contato. Salve os dados antes de enviar.</p>
             <input readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label="Link do cartão digital" />
             <div className="chips"><button className="btn small primary" onClick={share} disabled={!link}>Enviar por WhatsApp / compartilhar</button><button className="btn small" onClick={copy} disabled={!link}>Copiar link</button><a className="btn small" href={link} target="_blank" rel="noreferrer">Abrir</a></div></div>
-          <div className="chips">{LAYOUTS.map(([k, l]) => <button key={k} className={`btn small ${layout === k ? 'primary' : ''}`} onClick={() => setLayout(k)}>{l}</button>)}</div>
+          <div className="chips">{LAYOUTS.map(([k, l]) => <button key={k} className={`btn small ${layout === k ? 'primary' : ''}`} onClick={async () => { setLayout(k); if (can('org.manage')) { try { await patch('/api/brand', { card_layout: k }); } catch { /* só pré-visualiza */ } } }}>{l}</button>)}</div>
+          {layout === 'fluxo' && <p className="small muted">Modelo Fluxo: QR Code do site no canto superior esquerdo, emblema e nome nas duas cores da marca, slogan e contatos centralizados. Com logomarca enviada, ela entra no lugar do emblema.</p>}
           <div className="chips"><span className="small muted" style={{ alignSelf: 'center' }}>Nome em destaque:</span><button className={`btn small ${hl === 'imobiliaria' ? 'primary' : ''}`} onClick={() => setHeadline('imobiliaria')}>Imobiliária</button><button className={`btn small ${hl === 'corretor' ? 'primary' : ''}`} onClick={() => setHeadline('corretor')}>Corretor</button></div>
           <div className="cardprev"><figure><a href={data.vitrine_url} target="_blank" rel="noreferrer" title="Abrir a vitrine"><img src={url('front', 'png')} alt="Frente do cartão de visita (clique para abrir a vitrine)" /></a></figure></div>
           {can('org.manage') && <details className="stack"><summary><b>Personalizar o cartão (cores e textos)</b></summary>

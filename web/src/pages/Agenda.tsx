@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ApiError, del, get, patch, post } from '../api';
+import { ApiError, del, get, patch, post, put } from '../api';
 import { useSession } from '../session';
 import { Async, Empty, Field, Modal, StatusChip, useAsync, useToast } from '../ui';
 import { dateTimeBR, L, timeBR } from '../format';
@@ -93,12 +93,44 @@ function Subscribe({ onClose }: { onClose: () => void }) {
   );
 }
 
+const WD = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+/** Dias e horas em que o corretor aceita visitas marcadas pelo site (o visitante só vê horários livres). */
+function VisitHoursModal({ onClose }: { onClose: () => void }) {
+  const toast = useToast(); const st = useAsync(() => get('/api/visit-hours'), []);
+  const [f, setF] = useState<any>(null); const [err, setErr] = useState('');
+  const cur = f ?? st.data;
+  const set = (k: string, v: any) => setF({ ...cur, [k]: v });
+  const setDay = (i: number, v: any) => setF({ ...cur, days: { ...cur.days, [i]: v } });
+  const save = async () => { setErr(''); try { await put('/api/visit-hours', cur); toast('Horários salvos'); onClose(); } catch (e) { setErr(e instanceof ApiError ? e.message : 'Erro'); } };
+  return (
+    <Modal title="Meus horários de visita" onClose={onClose}>
+      {!cur ? <p className="muted">Carregando…</p> : <div className="stack">
+        <p className="small muted">No site, o visitante escolhe um horário livre dentro destes períodos. Compromissos já marcados na sua agenda bloqueiam o horário automaticamente.</p>
+        <label className="row small"><input type="checkbox" checked={cur.enabled} onChange={(e) => set('enabled', e.target.checked)} /> Aceitar visitas marcadas pelo site</label>
+        {cur.enabled && <>
+          <div className="stack" style={{ gap: '.4rem' }}>{WD.map((d, i) => { const v = cur.days[i]; return (
+            <div key={i} className="row" style={{ gap: '.5rem', alignItems: 'center' }}>
+              <label className="row small" style={{ width: '7.5rem' }}><input type="checkbox" checked={!!v} onChange={(e) => setDay(i, e.target.checked ? ['09:00', i === 6 ? '13:00' : '18:00'] : null)} /> {d}</label>
+              {v ? <><input type="time" step={1800} value={v[0]} onChange={(e) => setDay(i, [e.target.value, v[1]])} aria-label={`${d}: início`} style={{ width: '7rem' }} /><span className="small muted">às</span><input type="time" step={1800} value={v[1]} onChange={(e) => setDay(i, [v[0], e.target.value])} aria-label={`${d}: fim`} style={{ width: '7rem' }} /></> : <span className="small muted">Sem visitas</span>}
+            </div>); })}</div>
+          <div className="grid g2">
+            <Field label="Duração de cada visita"><select value={cur.duration} onChange={(e) => set('duration', Number(e.target.value))}>{[30, 45, 60, 90].map((m) => <option key={m} value={m}>{m} minutos</option>)}</select></Field>
+            <Field label="Antecedência mínima"><select value={cur.notice} onChange={(e) => set('notice', Number(e.target.value))}>{[0, 1, 2, 4, 12, 24, 48].map((h) => <option key={h} value={h}>{h === 0 ? 'Nenhuma' : h < 24 ? `${h} hora(s)` : `${h / 24} dia(s)`}</option>)}</select></Field>
+            <Field label="Intervalo entre visitas (deslocamento)"><select value={cur.gap} onChange={(e) => set('gap', Number(e.target.value))}>{[0, 15, 30, 45, 60].map((m) => <option key={m} value={m}>{m === 0 ? 'Sem intervalo' : `${m} minutos`}</option>)}</select></Field>
+          </div></>}
+        {err && <div className="alert err" role="alert">{err}</div>}
+        <div className="row"><button className="btn primary" onClick={save}>Salvar</button><button className="btn" onClick={onClose}>Cancelar</button></div>
+      </div>}
+    </Modal>
+  );
+}
+
 export default function Agenda() {
   const [sp, setSp] = useSearchParams(); const { can } = useSession();
   const [view, setView] = useState<'dia' | 'semana' | 'mes' | 'lista'>('semana');
   const [cursor, setCursor] = useState(startOfDay(new Date()));
   const [creating, setCreating] = useState<any>(sp.get('novo') === '1' ? { type: sp.get('negocio') ? 'visita' : 'visita', deal_id: sp.get('negocio') ?? '', person_id: sp.get('pessoa') ?? '' } : null);
-  const [sel, setSel] = useState<any>(null); const [subscribe, setSubscribe] = useState(false);
+  const [sel, setSel] = useState<any>(null); const [subscribe, setSubscribe] = useState(false); const [hours, setHours] = useState(false);
   const range = (() => {
     if (view === 'dia') return [cursor, addDays(cursor, 1)];
     if (view === 'semana') { const s = addDays(cursor, -cursor.getDay()); return [s, addDays(s, 7)]; }
@@ -111,7 +143,7 @@ export default function Agenda() {
   const label = view === 'mes' ? cursor.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }) : view === 'dia' ? cursor.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' }) : view === 'semana' ? `${range[0].toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })} – ${addDays(range[1], -1).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })}` : 'Próximos 60 dias';
   return (
     <>
-      <div className="row"><h1>Agenda</h1><button className="btn small right" onClick={() => setSubscribe(true)}>📲 Assinar</button>{can('events.write') && <button className="btn primary" onClick={() => setCreating({})}>+ Compromisso</button>}</div>
+      <div className="row"><h1>Agenda</h1><button className="btn small right" onClick={() => setHours(true)}>🕘 Meus horários de visita</button><button className="btn small" onClick={() => setSubscribe(true)}>📲 Assinar</button>{can('events.write') && <button className="btn primary" onClick={() => setCreating({})}>+ Compromisso</button>}</div>
       <div className="row" style={{ marginBottom: '.6rem' }}>
         {(['dia', 'semana', 'mes', 'lista'] as const).map((v) => <button key={v} className={`btn small ${view === v ? 'primary' : ''}`} onClick={() => setView(v)}>{v === 'mes' ? 'Mês' : v[0].toUpperCase() + v.slice(1)}</button>)}
         {view !== 'lista' && <><button className="btn small right" onClick={() => step(-1)} aria-label="Anterior">‹</button><button className="btn small" onClick={() => setCursor(startOfDay(new Date()))}>Hoje</button><button className="btn small" onClick={() => step(1)} aria-label="Próximo">›</button></>}
@@ -130,6 +162,7 @@ export default function Agenda() {
       </Async>
       {creating && <EventForm initial={creating} onClose={() => { setCreating(null); setSp({}); }} onSaved={() => { setCreating(null); setSp({}); st.reload(); }} />}
       {subscribe && <Subscribe onClose={() => setSubscribe(false)} />}
+      {hours && <VisitHoursModal onClose={() => setHours(false)} />}
       {sel && <EventModal ev={sel} onClose={() => setSel(null)} onChanged={st.reload} />}
     </>
   );

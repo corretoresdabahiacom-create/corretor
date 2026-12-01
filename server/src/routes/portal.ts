@@ -11,7 +11,7 @@ import { limitProblem, usage } from '../lib/plans.js';
 import { storage } from '../lib/storage.js';
 import { thumb as makeThumb } from '../lib/image.js';
 import { ByteCache, defaultCacheBytes } from '../lib/byteCache.js';
-import { freeSlots, slotStart, tourEmbed } from '../lib/extras.js';
+import { freeSlots, slotStart, tourEmbed, visitHoursOf } from '../lib/extras.js';
 const thumbs = new ByteCache<{ data: Buffer; mime: string }>(defaultCacheBytes()); // miniaturas em memória, limitado por bytes
 
 const rl = (max: number, timeWindow: string) => ({ config: { rateLimit: process.env.RATE_LIMIT_DISABLED === 'true' ? false : { max, timeWindow } } });
@@ -163,10 +163,10 @@ export async function portalRoutes(app: FastifyInstance) {
   });
 
   /** Quem recebe as visitas do imóvel: o corretor responsável (ativo) ou, se não houver, o administrador mais antigo. */
-  async function visitOwner(propertyId: string): Promise<string | null> {
-    const r = await q1<any>(`SELECT COALESCE((SELECT u.id FROM users u WHERE u.id=p.broker_user_id AND u.org_id=p.org_id AND u.active),
-      (SELECT u.id FROM users u WHERE u.org_id=p.org_id AND u.active AND u.role='admin' ORDER BY u.created_at LIMIT 1)) AS id FROM properties p WHERE p.id=$1`, [propertyId]);
-    return r?.id ?? null;
+  async function visitOwner(propertyId: string): Promise<{ id: string; hours: ReturnType<typeof visitHoursOf> } | null> {
+    const r = await q1<any>(`SELECT o.id, u.visit_hours FROM (SELECT COALESCE((SELECT u.id FROM users u WHERE u.id=p.broker_user_id AND u.org_id=p.org_id AND u.active),
+      (SELECT u.id FROM users u WHERE u.org_id=p.org_id AND u.active AND u.role='admin' ORDER BY u.created_at LIMIT 1)) AS id FROM properties p WHERE p.id=$1) o JOIN users u ON u.id=o.id`, [propertyId]);
+    return r?.id ? { id: r.id, hours: visitHoursOf(r.visit_hours) } : null;
   }
   app.get('/api/public/p/:code/slots', rl(120, '1 minute'), async (req, reply) => {
     const code = String((req.params as any).code), date = String((req.query as any).date ?? '');
@@ -176,8 +176,8 @@ export async function portalRoutes(app: FastifyInstance) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !(days > -1) || days > 60) return { date, slots: [] };
     const owner = await visitOwner(p.id);
     if (!owner) return { date, slots: [] };
-    const busy = await q<any>(`SELECT starts_at,ends_at FROM events WHERE owner_user_id=$1 AND status IN ('agendado','reagendado') AND starts_at < $3 AND ends_at > $2`, [owner, `${date}T00:00:00-03:00`, `${date}T23:59:59-03:00`]);
-    return reply.header('cache-control', 'no-store').send({ date, slots: freeSlots(date, busy) });
+    const busy = await q<any>(`SELECT starts_at,ends_at FROM events WHERE owner_user_id=$1 AND status IN ('agendado','reagendado') AND starts_at < $3 AND ends_at > $2`, [owner.id, `${date}T00:00:00-03:00`, `${date}T23:59:59-03:00`]);
+    return reply.header('cache-control', 'no-store').send({ date, slots: freeSlots(date, busy, new Date(), owner.hours), duration: owner.hours.duration });
   });
 
   app.post('/api/public/leads', rl(5, '1 hour'), async (req, reply) => {
@@ -188,7 +188,7 @@ export async function portalRoutes(app: FastifyInstance) {
       website: z.string().max(200).default(''), ref: z.string().max(80).optional(), cf_token: z.string().max(2048).optional(),
       // pedido de visita (opcional): data desejada e período; o corretor confirma por contato
       visit_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data de visita inválida.').optional(), visit_period: z.enum(['manha', 'tarde', 'noite']).optional(),
-      visit_time: z.string().regex(/^([01]\d|2[0-3]):00$/, 'Horário inválido.').optional(),
+      visit_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Horário inválido.').optional(),
     }).parse(req.body);
     if (b.website) return reply.code(201).send({ ok: true }); // honeypot: finge sucesso, não grava
     if (b.visit_date) {
@@ -212,15 +212,15 @@ export async function portalRoutes(app: FastifyInstance) {
     if (b.visit_date && b.visit_time) {
       const owner = await visitOwner(p.id);
       if (!owner) return reply.code(400).send({ error: 'Agendamento indisponível para este imóvel. Escolha um período.' });
-      const start = slotStart(b.visit_date, Number(b.visit_time.slice(0, 2))), end = new Date(start.getTime() + 3600000);
+      const start = slotStart(b.visit_date, b.visit_time), end = new Date(start.getTime() + owner.hours.duration * 60000);
       const r = await tx(async (c) => {
-        await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`visit:${owner}`]);
-        const busy = (await c.query(`SELECT starts_at,ends_at FROM events WHERE owner_user_id=$1 AND status IN ('agendado','reagendado') AND starts_at < $3 AND ends_at > $2`, [owner, start.toISOString(), end.toISOString()])).rows;
-        if (!freeSlots(b.visit_date!, busy).includes(b.visit_time!)) return null;
+        await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`visit:${owner.id}`]);
+        const busy = (await c.query(`SELECT starts_at,ends_at FROM events WHERE owner_user_id=$1 AND status IN ('agendado','reagendado') AND starts_at < $3 AND ends_at > $2`, [owner.id, `${b.visit_date}T00:00:00-03:00`, `${b.visit_date}T23:59:59-03:00`])).rows;
+        if (!freeSlots(b.visit_date!, busy, new Date(), owner.hours).includes(b.visit_time!)) return null;
         const pr = (await c.query('SELECT title,code FROM properties WHERE id=$1', [p.id])).rows[0];
         return (await c.query(`INSERT INTO events(org_id,type,title,starts_at,ends_at,owner_user_id,property_id,instructions,status,source,reminder_minutes)
           VALUES ($1,'visita',$2,$3,$4,$5,$6,$7,'agendado','site','{60,1440}') RETURNING id`,
-          [p.org_id, `Visita (pedida pelo site): ${b.name}`.slice(0, 200), start.toISOString(), end.toISOString(), owner, p.id,
+          [p.org_id, `Visita (pedida pelo site): ${b.name}`.slice(0, 200), start.toISOString(), end.toISOString(), owner.id, p.id,
             `Imóvel ${pr.code} — ${pr.title}. Contato: ${[phone, b.email].filter(Boolean).join(' · ')}. Confirme a visita com o cliente.${b.message ? `\nMensagem: ${b.message}` : ''}`.slice(0, 2000)])).rows[0].id as string;
       });
       if (!r) return reply.code(409).send({ error: 'Esse horário acabou de ser ocupado. Escolha outro.' });

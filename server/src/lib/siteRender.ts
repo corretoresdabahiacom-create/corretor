@@ -1,5 +1,6 @@
 import { mapPoint } from './geo.js';
 import { hoodMarket, type Market } from './extras.js';
+import { emblemPaths, splitWordmark } from './card.js';
 import { escXml as esc, onColor, type Brand } from './brand.js';
 import { SECTION_LABEL, embedUrl, filterProps, hasFilters, hoodSlug, polyParam, priceFor, socialUrl, type Filters, type Site } from './site.js';
 
@@ -146,10 +147,12 @@ dialog.pz{width:100%;height:100%;max-width:none;max-height:none;margin:0;padding
 .tour{aspect-ratio:16/10;border-radius:calc(var(--r) - 4px);overflow:hidden;background:#000}.tour iframe{width:100%;height:100%;border:0;display:block}
 .mkt .mrow{display:grid;grid-template-columns:1fr 1fr;gap:12px}.mkt small{display:block;color:var(--mut)}.mkt b{font-size:1.15rem}.mbarx{position:relative;height:10px;border-radius:999px;margin:16px 0 8px;background:linear-gradient(90deg,#16a34a,#eab308 50%,#dc2626)}.mbarx span{position:absolute;top:50%;width:18px;height:18px;border-radius:999px;background:#fff;border:3px solid var(--tx);transform:translate(-50%,-50%)}.mkt p{margin:0;white-space:normal;color:var(--tx);font-weight:600}.mkt p.good{color:#15803d}.mkt p.hi{color:#b91c1c}.mkt .mapn{font-weight:400;color:var(--mut)}
 .nbl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:16px}.nbl h3{font-size:1rem;margin:0 0 6px;display:flex;justify-content:space-between;gap:8px}.nbl .nc{background:color-mix(in srgb,var(--p) 12%,transparent);color:var(--pt);border-radius:999px;padding:0 9px;font-size:.8rem;line-height:1.6}.nbl ul{margin:0;padding:0;list-style:none;display:grid;gap:4px}.nbl li{display:flex;justify-content:space-between;gap:8px;font-size:.92rem;color:var(--mut)}.nbl li small{white-space:nowrap}
-.slots{display:grid;gap:6px}.sl-t{font-weight:600;font-size:.92rem}.sl-b{display:flex;flex-wrap:wrap;gap:6px;color:var(--mut);font-size:.9rem}.sl-b button{border:1.5px solid var(--line);background:var(--bg);color:var(--tx);border-radius:999px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer;min-height:40px}.sl-b button[aria-pressed=true]{background:var(--p);color:var(--pf);border-color:var(--p)}
+[hidden]{display:none!important}.slots{display:grid;gap:6px}.sl-t{font-weight:600;font-size:.92rem}.sl-b{display:flex;flex-wrap:wrap;gap:6px;color:var(--mut);font-size:.9rem}.sl-b button{border:1.5px solid var(--line);background:var(--bg);color:var(--tx);border-radius:999px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer;min-height:40px}.sl-b button[aria-pressed=true]{background:var(--p);color:var(--pf);border-color:var(--p)}
 details.prop{margin-top:14px;border-top:1px solid var(--line);padding-top:14px}details.prop summary{list-style:none;width:100%;justify-content:center;cursor:pointer}details.prop summary::-webkit-details-marker{display:none}details.prop[open] summary{margin-bottom:12px}.fm .nt,.est .nt{font-size:.82rem;color:var(--mut);margin:0}
 .est{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:grid;gap:10px}.est h3{margin:0;font-size:1.05rem}.est label{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.9rem}.est select,.est input{border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;min-height:46px;background:var(--bg);font:inherit;color:inherit}.est .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.est select,.est input{width:100%;min-width:0}.av>div{min-width:0}.est output{display:grid;gap:2px}.est output b{font-size:1.3rem;color:var(--pt)}.est output small,.est .mut{color:var(--mut);font-size:.88rem}
-@media print{.mbar,.cnav,.rv,.xp,.mdraw,#nb,.tour,details.prop,.est{display:none!important}}`;
+.gmap{aspect-ratio:16/10;max-height:420px;width:100%;border-radius:calc(var(--r) - 4px);overflow:hidden;background:var(--line);margin-top:10px}.gmap iframe{width:100%;height:100%;border:0;display:block}
+.go{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.go a{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;font-weight:600;font-size:.92rem}.go a:hover{border-color:var(--p);color:var(--pt)}
+@media print{.mbar,.cnav,.rv,.xp,.mdraw,#nb,.tour,details.prop,.est,.gmap,.go{display:none!important}}`;
 const ENG_CSS = `.ph{position:relative}.favb,.cmpb{position:absolute;top:10px;width:38px;height:38px;border-radius:999px;border:0;background:#fffe;color:#111;font-size:1.15rem;cursor:pointer;display:grid;place-items:center;box-shadow:0 1px 4px #0003}.favb{right:10px}.cmpb{right:54px}.favb[aria-pressed=true]{color:#dc2626}.cmpb[aria-pressed=true]{background:var(--p);color:var(--pt)}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.acts button,.acts a{border:1px solid var(--line);background:var(--card);color:inherit;border-radius:999px;padding:8px 14px;font:inherit;cursor:pointer;text-decoration:none}.acts button[aria-pressed=true]{border-color:var(--p);color:var(--p);font-weight:600}
 #ebar{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:30;background:#111827;color:#fff;border-radius:999px;padding:8px 10px;display:none;gap:6px;box-shadow:0 4px 16px #0005}#ebar a{color:#fff;padding:6px 12px;border-radius:999px;text-decoration:none;background:#ffffff22}
@@ -162,7 +165,7 @@ function head(c: SiteCtx, o: { title: string; desc: string; url: string; img?: s
 <meta property="og:type" content="website"><meta property="og:title" content="${esc(o.title)}"><meta property="og:description" content="${esc(o.desc)}"><meta property="og:url" content="${esc(o.url)}">${o.img ? `<meta property="og:image" content="${esc(o.img)}"><meta name="twitter:card" content="summary_large_image">` : ''}
 ${c.hasLogo ? `<link rel="icon" href="/api/public/brand/${esc(c.org.slug)}/logo">` : ''}${c.preview ? '<meta name="robots" content="noindex">' : ''}
 ${o.ld ? `<script type="application/ld+json">${JSON.stringify(o.ld).replace(/</g, '\\u003c')}</script>` : ''}
-<style>${theme(c)}${CSS}${MAP_CSS}${SIM_CSS}${ENG_CSS}${IOS_CSS}${PRO_CSS}</style></head><body class="r-${c.site.theme.radius}">${c.preview ? '<div class="pv">Pré-visualização — é assim que os visitantes veem o seu site.</div>' : ''}`;
+<style>${theme(c)}${CSS}${MAP_CSS}${SIM_CSS}${ENG_CSS}${IOS_CSS}${PRO_CSS}${c.site.theme.style === 'fluxo' ? FLUX_CSS : ''}</style></head><body class="r-${c.site.theme.radius} st-${c.site.theme.style === 'fluxo' ? 'fluxo' : 'padrao'}">${c.preview ? '<div class="pv">Pré-visualização — é assim que os visitantes veem o seu site.</div>' : ''}`;
 }
 
 const orgName = (c: SiteCtx) => c.org.public_name || c.org.name;
@@ -171,7 +174,7 @@ function header(c: SiteCtx, home: boolean) {
   const root = `/v/${encodeURIComponent(c.org.slug)}`; const on = new Set(c.site.sections.filter((s) => s.on).map((s) => s.id));
   const links = ([['imoveis', 'Imóveis'], ['servicos', 'Serviços'], ['sobre', 'Sobre'], ['avaliacao', 'Avaliação'], ['contato', 'Contato']] as const).filter(([k]) => on.has(k)).map(([k, l]) => `<a href="${home ? '' : root}#${k}">${l}</a>`).join('');
   const wa = waLink(whats(c), `Olá! Vim pelo site da ${orgName(c)}.`);
-  return `<header class="hd"><div class="w"><a class="lg" href="${root}">${c.hasLogo ? `<img src="/api/public/brand/${esc(c.org.slug)}/logo" alt="">` : ''}<span>${esc(c.brand.title || orgName(c))}</span></a>
+  return `<header class="hd"><div class="w"><a class="lg" href="${root}">${c.hasLogo ? `<img src="/api/public/brand/${esc(c.org.slug)}/logo" alt="">` : ''}${c.site.theme.style === 'fluxo' ? wordmarkHtml(c.brand.title || orgName(c)) : `<span>${esc(c.brand.title || orgName(c))}</span>`}</a>
 <nav class="mn" aria-label="Seções">${links}</nav>${wa ? `<a class="btn wa" href="${esc(wa)}" rel="noopener">${ic('wa')} WhatsApp</a>` : ''}
 <details class="mt"><summary aria-label="Abrir menu"><svg class="ic" viewBox="0 0 24 24" style="width:26px;height:26px"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary><nav aria-label="Menu">${links}${wa ? `<a href="${esc(wa)}" rel="noopener">WhatsApp</a>` : ''}</nav></details></div></header>`;
 }
@@ -340,7 +343,10 @@ export function renderHome(c: SiteCtx, rows: any[], f: Filters, appraisalToken: 
   const search = `<form class="sch" method="get" action="${root}#imoveis"><label>Quero<select name="fin"><option value="">Comprar ou alugar</option>${Object.entries(FIN).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label>
 <label>Tipo<select name="tipo"><option value="">Todos</option>${types.map((t) => `<option value="${esc(t)}">${esc(subLabel(t))}</option>`).join('')}</select></label><label>Cidade<select name="cidade"><option value="">Todas</option>${cities.map((t) => `<option>${esc(t)}</option>`).join('')}</select></label><button class="btn s" type="submit">Buscar imóveis</button></form>`;
   const heroCls = s.theme.hero === 'imagem' && covers.length ? '' : s.theme.hero === 'dividido' ? 'div' : 'cor';
-  const hero = `<section class="hero ${heroCls}" style="--dur:${Math.max(1, covers.length) * 6}s">${covers.length > 1 ? `<style>@keyframes fade{0%{opacity:0}${(Math.min(8, 25 / covers.length)).toFixed(2)}%{opacity:1}${(100 / covers.length).toFixed(2)}%{opacity:1}${(100 / covers.length + Math.min(8, 25 / covers.length)).toFixed(2)}%{opacity:0}100%{opacity:0}}</style>` : ''}${heroCls === '' ? `<div class="sl">${covers.map((src, i) => `<img src="${esc(src)}" alt="" style="animation-delay:${i * 6}s"${i ? ' loading="lazy"' : ' fetchpriority="high"'}>`).join('')}</div>` : ''}
+  const flux = s.theme.style === 'fluxo';
+  const fxHero = flux ? `<section class="hero fxh"><div class="w"><div class="fxm">${c.hasLogo ? `<img class="fxl" src="/api/public/brand/${esc(c.org.slug)}/logo" alt="${esc(name)}">` : `${emblemSvg(150)}${hood ? `<h1>${esc(title)}</h1>` : `<h1 class="wmh">${wordmarkHtml(title)}</h1>`}`}${c.hasLogo ? `<h1 class="${hood ? '' : 'sr'}">${esc(title)}</h1>` : ''}
+${(hood ? sub : s.hero.subtitle || c.brand.tagline) ? `<p class="tg">${esc(hood ? sub : s.hero.subtitle || c.brand.tagline)}</p>` : ''}</div>${search}</div></section>` : '';
+  const hero = flux ? fxHero : `<section class="hero ${heroCls}" style="--dur:${Math.max(1, covers.length) * 6}s">${covers.length > 1 ? `<style>@keyframes fade{0%{opacity:0}${(Math.min(8, 25 / covers.length)).toFixed(2)}%{opacity:1}${(100 / covers.length).toFixed(2)}%{opacity:1}${(100 / covers.length + Math.min(8, 25 / covers.length)).toFixed(2)}%{opacity:0}100%{opacity:0}}</style>` : ''}${heroCls === '' ? `<div class="sl">${covers.map((src, i) => `<img src="${esc(src)}" alt="" style="animation-delay:${i * 6}s"${i ? ' loading="lazy"' : ' fetchpriority="high"'}>`).join('')}</div>` : ''}
 <div class="w"><div><h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}${search}</div>${heroCls === 'div' && covers[0] ? `<div class="pic"><img src="${esc(covers[0])}" alt=""></div>` : ''}</div></section>`;
   const count = (fn: (r: any) => boolean) => rows.filter(fn).length;
   const cats = ([['fin=venda', 'Comprar', count((r) => r.purposes.includes('venda'))], ['fin=aluguel', 'Alugar', count((r) => r.purposes.includes('aluguel'))], ['zona=litoral', 'Litoral e temporada', count((r) => (r.location_tags ?? []).includes('litoral') || r.purposes.includes('temporada'))], ['zona=rural', 'Rural e arrendamento', count((r) => r.kind === 'rural')]] as const)
@@ -394,6 +400,17 @@ export function vcard(c: SiteCtx): string | null {
 
 
 // ---- Mapa (Leaflet servido em /vendor, tiles do OpenStreetMap) ----
+/** Nome em duas cores (modelo Fluxo): primeira parte na cor principal, o resto na de destaque. */
+export function wordmarkHtml(name: string) { const [a, b] = splitWordmark(name); return `<span class="wm"><b>${esc(a)}</b><i>${esc(b)}</i></span>`; }
+const emblemSvg = (w: number) => `<svg class="emb" viewBox="0 0 ${w * 1.1} ${w * 0.82}" width="${w}" aria-hidden="true"><defs><linearGradient id="hfx" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--p)"/><stop offset="1" style="stop-color:var(--s)"/></linearGradient></defs>${emblemPaths(w * 0.55, w * 0.55, w * 0.95, 'hfx')}</svg>`;
+// Modelo "Fluxo": fundo claro tipo parede, emblema e nome em duas cores, slogan em maiúsculas, botões e detalhes em degradê.
+const FLUX_CSS = `body.st-fluxo{background:#f6f6f3}.st-fluxo .hd{background:rgb(255 255 255/.86)}.st-fluxo .wm{font-weight:800;letter-spacing:.04em;text-transform:uppercase}.st-fluxo .wm b{color:var(--p);font-weight:800}.st-fluxo .wm i{color:var(--s);font-style:normal}
+.st-fluxo .fxh{background:radial-gradient(ellipse at 50% 30%,#fff,#f6f6f3 70%);color:var(--tx);text-align:center;padding:40px 0 48px;min-height:0!important}.st-fluxo .fxh .w{padding-top:0!important;padding-bottom:0!important;min-height:0!important}.st-fluxo .fxh:after{display:none}.st-fluxo .fxh .w{display:flex;flex-direction:column;align-items:center;gap:26px}.st-fluxo .fxm{display:flex;flex-direction:column;align-items:center}
+.st-fluxo .emb{width:clamp(130px,22vw,200px);height:auto}.st-fluxo .fxl{max-height:200px;max-width:min(560px,86vw);object-fit:contain}.st-fluxo .fxh h1{margin:6px 0 0;font-size:clamp(2.4rem,8vw,4.6rem);line-height:1}.st-fluxo .fxh h1.wmh{letter-spacing:.03em}.st-fluxo .fxh .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.st-fluxo .fxh .tg{margin:14px 0 0;text-transform:uppercase;letter-spacing:.14em;font-weight:700;font-size:clamp(.85rem,2.4vw,1.15rem);color:color-mix(in srgb,var(--tx) 88%,transparent)}.st-fluxo .fxh .sch{margin:0 auto;width:100%;background:#fff;border:1px solid color-mix(in srgb,var(--tx) 10%,transparent);box-shadow:0 18px 40px rgb(0 0 0/.08);text-align:left}
+.st-fluxo .btn:not(.o):not(.wa){background:linear-gradient(90deg,var(--p),var(--s));color:#fff;border:0}.st-fluxo .st h2{text-transform:uppercase;letter-spacing:.06em;font-size:clamp(1.15rem,2.6vw,1.5rem)}.st-fluxo .st h2:after{content:"";display:block;width:56px;height:4px;border-radius:4px;margin-top:8px;background:linear-gradient(90deg,var(--p),var(--s))}
+.st-fluxo .pc .pr,.st-fluxo aside .pr{color:var(--p)}.st-fluxo .cats a.on{background:linear-gradient(90deg,var(--p),var(--s))}.st-fluxo footer{background:#1f2a33;color:#e5e7eb;border-top:6px solid transparent;border-image:linear-gradient(90deg,var(--p),var(--s)) 1}.st-fluxo .bdg .f{background:linear-gradient(90deg,var(--p),var(--s))!important;color:#fff!important}
+@media print{.st-fluxo .fxh{padding:12px 0}}`;
 const MAP_CSS = `.map{height:380px;border-radius:var(--r);overflow:hidden;border:1px solid var(--line);position:relative;z-index:0;background:color-mix(in srgb,var(--tx) 6%,var(--bg))}.map .leaflet-popup-content{font:14px/1.4 var(--fb);margin:10px 12px}.map .leaflet-popup-content a{font-weight:700;color:var(--p)}.pin{background:none;border:0}.pin span{display:block;width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--p);border:3px solid #fff;box-shadow:0 2px 6px #0006}.mapn{margin:8px 0 0;font-size:.85rem;color:var(--mut)}`;
 type MapPt = { lat: number; lng: number; exact: boolean; t?: string; c?: string; u?: string };
 const MAP_JS = `(function(){var el=document.getElementById('mp');if(!el||!window.L)return;var pts=[],poly=[];try{pts=JSON.parse(el.getAttribute('data-pts')||'[]');poly=JSON.parse(el.getAttribute('data-poly')||'[]')}catch(e){}if(!pts.length&&poly.length<3)return;
@@ -460,6 +477,25 @@ export function financeBox(price: number) {
 <button class="btn" type="button" id="simq">Quero ajuda com o financiamento</button></form></div>`;
 }
 
+/** Localização com Google Maps incorporado (sem chave) e atalhos para Google Maps, Apple Maps e Waze.
+ *  Sem "localização exata", o mapa mostra só o bairro/cidade — as coordenadas nunca vão para a página. */
+export function locationBox(d: any, pl: string) {
+  if (!pl && !d.map) return '';
+  const exact = !!d.map?.exact;
+  const region = [d.neighborhood, d.city && `${d.city}${d.state ? ` - ${d.state}` : ''}`].filter(Boolean).join(', ');
+  const qExact = exact ? `${d.map.lat},${d.map.lng}` : '';
+  const q = qExact || region;
+  if (!q) return '';
+  const embed = `https://www.google.com/maps?q=${encodeURIComponent(q)}&z=${exact ? 16 : 14}&hl=pt-BR&output=embed`;
+  const gm = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+  const am = `https://maps.apple.com/?${exact ? `ll=${encodeURIComponent(qExact)}&q=${encodeURIComponent(d.title)}` : `q=${encodeURIComponent(region)}`}`;
+  const wz = exact ? `https://waze.com/ul?ll=${encodeURIComponent(qExact)}&navigate=yes` : `https://waze.com/ul?q=${encodeURIComponent(region)}`;
+  return `<div class="box"><h2>Localização</h2>${pl ? `<p>${esc(pl)}${d.street ? ` — ${esc(d.street)}` : ''}</p>` : ''}
+<div class="gmap"><iframe src="${esc(embed)}" title="Mapa: ${esc(pl || d.title)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe></div>
+<div class="go"><a href="${esc(gm)}" rel="noopener" target="_blank">Google Maps</a><a href="${esc(am)}" rel="noopener" target="_blank">Apple Maps</a><a href="${esc(wz)}" rel="noopener" target="_blank">Waze</a></div>
+${exact ? '' : '<p class="mapn">O mapa mostra o bairro; o endereço exato é informado pelo corretor.</p>'}</div>`;
+}
+
 export function renderProperty(c: SiteCtx, d: any, similar: any[], leadToken: string, consent: string, ext: { market?: Market } = {}) {
   const root = `/v/${encodeURIComponent(c.org.slug)}`, url = `${c.base}${root}/imovel/${d.code}`;
   const pl = [d.neighborhood, d.city && `${d.city}${d.state ? '/' + d.state : ''}`].filter(Boolean).join(', ');
@@ -523,7 +559,7 @@ ${marketBox}${tourBox}${plansBox}${d.features.length ? `<div class="box"><h2>Car
 ${extra.length ? `<div class="box"><h2>Detalhes</h2><p>${esc(extra.join('\n'))}</p></div>` : ''}
 ${videos.length || vfiles.length ? `<div class="box"><h2>Vídeo${videos.length + vfiles.length > 1 ? 's' : ''}</h2><div class="vds">${vfiles.map((v) => `<div class="vd"><video controls preload="metadata" playsinline style="width:100%;border-radius:var(--r);background:#000;max-height:70vh" aria-label="${esc(v.caption || d.title)}"><source src="${esc(v.url)}" type="${esc(v.mime)}">Seu navegador não toca este vídeo.</video>${v.caption ? `<p class="small">${esc(v.caption)}</p>` : ''}</div>`).join('')}${videos.map((v) => `<div class="vd"><div class="fr"><iframe src="${esc(embedUrl(v))}" title="${esc(v.title || d.title)}" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>${v.title ? `<b>${esc(v.title)}</b>` : ''}</div>`).join('')}</div></div>` : ''}
 ${d.prices?.venda > 0 ? financeBox(Number(d.prices.venda)) : ''}
-${nearBox}${pl || d.map ? `<div class="box"><h2>Localização</h2>${pl ? `<p>${esc(pl)}</p><p style="margin-top:8px"><a class="lnk" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(pl)}" rel="noopener">Ver região no mapa →</a></p>` : ''}${d.map ? mapEmbed([{ ...d.map }]) + (d.map.exact ? '' : '<p class="mapn">Localização aproximada: o endereço exato não é divulgado.</p>') : ''}</div>` : ''}
+${nearBox}${locationBox(d, pl)}
 </div><aside class="ask box" style="margin-top:0">${pr ? `<div class="pl">${pr}</div>` : '<div class="pr c" style="margin-bottom:12px">Valor sob consulta</div>'}${dropBox}${costs}${broker}
 ${wa ? `<a class="btn wa" href="${esc(wa)}" rel="noopener" style="margin-bottom:16px">${ic('wa')} Conversar no WhatsApp</a>` : ''}<h2>Tenho interesse</h2>
 <form class="fm" id="lf" novalidate data-code="${esc(d.code)}" data-token="${esc(leadToken)}"><label>Seu nome<input name="name" required maxlength="120" autocomplete="name"></label><label>Telefone com DDD<input name="phone" inputmode="tel" autocomplete="tel"></label><label>E-mail<input name="email" type="email" autocomplete="email"></label>

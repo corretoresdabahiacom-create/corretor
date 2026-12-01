@@ -266,7 +266,7 @@ export async function vitrineRoutes(app: FastifyInstance) {
     const b = z.object({
       primary: z.string().regex(HEX, 'Cor inválida. Use o formato #RRGGBB.').optional(), secondary: z.string().regex(HEX, 'Cor inválida. Use o formato #RRGGBB.').optional(),
       tagline: z.string().trim().max(80).optional(), title: z.string().trim().max(80).optional(), intro: z.string().trim().max(400).optional(),
-      services: z.array(z.string().trim().min(2).max(40)).min(1, 'Informe ao menos um serviço.').max(5, 'No máximo 5 serviços.').optional(), layout: z.enum(['grade', 'lista']).optional(), card_layout: z.enum(['classico', 'moderno', 'minimal']).optional(),
+      services: z.array(z.string().trim().min(2).max(40)).min(1, 'Informe ao menos um serviço.').max(5, 'No máximo 5 serviços.').optional(), layout: z.enum(['grade', 'lista']).optional(), card_layout: z.enum(['classico', 'moderno', 'minimal', 'fluxo']).optional(),
       card: z.object({ bg: hexOrEmpty, fg: hexOrEmpty, accent: hexOrEmpty, headline_text: z.string().trim().max(40), sub_text: z.string().trim().max(60), services_title: z.string().trim().max(22), button_label: z.string().trim().max(18), contacts: z.array(z.string().trim().max(42)).max(4) }).partial().optional(),
     }).parse(req.body);
     if (b.card) { const cur = brandOf((await q1<any>('SELECT brand FROM organizations WHERE id=$1', [req.user!.orgId]))?.brand).card; b.card = { ...cur, ...b.card }; }
@@ -333,7 +333,7 @@ export async function vitrineRoutes(app: FastifyInstance) {
   app.get('/api/card/:side', { preHandler: requireAuth, ...rl(60, '1 minute') }, async (req, reply) => {
     const m = /^(front|back)\.(png|svg)$/.exec(String((req.params as any).side));
     if (!m) return reply.code(404).send({ error: 'Não encontrado.' });
-    const qy = z.object({ layout: z.enum(['classico', 'moderno', 'minimal']).optional(), headline: z.enum(['imobiliaria', 'corretor']).optional() }).parse(req.query);
+    const qy = z.object({ layout: z.enum(['classico', 'moderno', 'minimal', 'fluxo']).optional(), headline: z.enum(['imobiliaria', 'corretor']).optional() }).parse(req.query);
     const [org, usr, logo, photoBuf] = await Promise.all([q1<any>('SELECT slug,name,brand,public_name FROM organizations WHERE id=$1', [req.user!.orgId]), q1<any>('SELECT name,email,card_profile FROM users WHERE id=$1', [req.user!.id]), loadLogo(req.user!.orgId), loadUserPhoto(req.user!.id)]);
     const brand: Brand = brandOf(org.brand); const cp = usr.card_profile ?? {};
     const svg = renderCard(m[1] as 'front' | 'back', qy.layout ?? brand.card_layout, {

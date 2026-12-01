@@ -36,11 +36,12 @@ describe('Fase 12 — mapa nas páginas públicas', () => {
     const aprox = await pub(admin, { latitude: -13.123456, longitude: -38.654321, show_exact_location: false });
     const sem = await pub(admin, {});
     const e = await page(`/v/${slug}/imovel/${exato.code}`);
-    expect(e.body).toContain('id="mp"'); expect(e.body).toContain('-12.971598'); expect(e.body).toContain('/vendor/leaflet.js');
+    // Google Maps: com localização exata usa o ponto; sem ela, só a cidade/bairro (nenhuma coordenada na página)
+    expect(e.body).toContain('class="gmap"'); expect(e.body).toContain('-12.971598');
     const a = await page(`/v/${slug}/imovel/${aprox.code}`);
-    expect(a.body).toContain('id="mp"'); expect(a.body).toContain('-13.12'); expect(a.body).toContain('Localização aproximada');
-    expect(a.body).not.toContain('-13.123456'); expect(a.body).not.toContain('-38.654321');
-    expect((await page(`/v/${slug}/imovel/${sem.code}`)).body).not.toContain('id="mp"');
+    expect(a.body).toContain('class="gmap"'); expect(a.body).toContain('O mapa mostra o bairro');
+    expect(a.body).not.toContain('-13.12'); expect(a.body).not.toContain('-38.65');
+    expect((await page(`/v/${slug}/imovel/${sem.code}`)).body).not.toContain('-13.');
     expect(scriptsCompile(e.body)).toBeGreaterThan(0);
     // a página legada /p não pode expor coordenada de quem não autorizou
     expect((await page(`/p/${aprox.code}`)).body).not.toContain('-13.123456');

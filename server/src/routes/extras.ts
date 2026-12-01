@@ -6,7 +6,8 @@ import { audit, requirePerm } from '../lib/auth.js';
 import { config } from '../lib/config.js';
 import { mapPoint } from '../lib/geo.js';
 import { isValidPhone, normalizePhone } from '../lib/validators.js';
-import { fetchNearby, tourEmbed, type Nearby } from '../lib/extras.js';
+import { fetchNearby, tourEmbed, visitHoursOf, type Nearby } from '../lib/extras.js';
+import { requireAuth } from '../lib/auth.js';
 import { vrsync } from '../lib/feed.js';
 import { CONSENT_TEXT, bump, tokenOk } from './portal.js';
 
@@ -95,6 +96,24 @@ export async function extrasRoutes(app: FastifyInstance) {
     const shown = rows.filter((r) => r.show_price);
     const { count } = vrsync({ name: '', base: base(), slug: org.slug }, shown);
     return { url: `${base()}/api/public/feed/${org.slug}/${feedToken(req.user!.orgId)}.xml`, count, hidden_price: rows.length - shown.length, no_price: shown.length - count, no_photo: shown.filter((r) => !r.photo_ids.length).length };
+  });
+
+  // ---------- horários de atendimento do próprio corretor ----------
+  app.get('/api/visit-hours', { preHandler: requireAuth }, async (req) => {
+    const u = await q1<any>('SELECT visit_hours FROM users WHERE id=$1', [req.user!.id]);
+    return visitHoursOf(u?.visit_hours);
+  });
+  app.put('/api/visit-hours', { preHandler: requireAuth }, async (req, reply) => {
+    const T = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Horário inválido (use HH:MM).');
+    const b = z.object({
+      enabled: z.boolean(), duration: z.union([z.literal(30), z.literal(45), z.literal(60), z.literal(90)]), notice: z.number().int().min(0).max(72), gap: z.number().int().min(0).max(60),
+      days: z.record(z.string().regex(/^[0-6]$/), z.tuple([T, T]).nullable()),
+    }).parse(req.body);
+    for (const [d, v] of Object.entries(b.days)) if (v && v[1] <= v[0]) return reply.code(400).send({ error: `No dia ${['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'][Number(d)]}, o fim precisa ser depois do início.` });
+    const clean = visitHoursOf(b);
+    await q('UPDATE users SET visit_hours=$2 WHERE id=$1', [req.user!.id, JSON.stringify(clean)]);
+    await audit(req, 'user.visit_hours', 'user', req.user!.id);
+    return clean;
   });
 
   // ---------- tour virtual 360° ----------
