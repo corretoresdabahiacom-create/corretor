@@ -30,11 +30,18 @@ const newCode = () => { const A = 'abcdefghjkmnpqrstuvwxyz23456789'; return Arra
 export const bump = (orgId: string, propertyId: string, event: 'view' | 'share' | 'lead', channel = '') =>
   q(`INSERT INTO portal_stats(property_id,org_id,day,event,channel,n) VALUES ($1,$2,CURRENT_DATE,$3,$4,1) ON CONFLICT (property_id,day,event,channel) DO UPDATE SET n=portal_stats.n+1`, [propertyId, orgId, event, channel]);
 
+/** Só condomínio e IPTU (mensais) vão para o público; outras taxas internas ficam de fora. */
+function publicFees(raw: any) {
+  const n = (v: unknown) => { const x = Number(v); return Number.isFinite(x) && x > 0 && x < 1e7 ? Math.round(x * 100) / 100 : null; };
+  const out = { condominio: n(raw?.condominio), iptu: n(raw?.iptu) };
+  return out.condominio != null || out.iptu != null ? out : null;
+}
 export async function loadPublic(code: string) {
   if (!/^[a-z0-9]{6,12}$/.test(code)) return null;
   const p = await q1<any>(
-    `SELECT p.*, o.name AS org_name, o.slug AS org_slug, o.public_name, o.public_whatsapp, o.public_badge, o.plan
-       FROM properties p JOIN organizations o ON o.id=p.org_id WHERE p.public_code=$1 AND p.published_at IS NOT NULL AND p.status<>'arquivado'`, [code]);
+    `SELECT p.*, o.name AS org_name, o.slug AS org_slug, o.public_name, o.public_whatsapp, o.public_badge, o.plan,
+            u.id AS broker_id, u.name AS broker_name, u.card_profile AS broker_card, EXISTS(SELECT 1 FROM user_photos up WHERE up.user_id=u.id) AS broker_photo
+       FROM properties p JOIN organizations o ON o.id=p.org_id LEFT JOIN users u ON u.id=p.broker_user_id AND u.org_id=p.org_id AND u.active WHERE p.public_code=$1 AND p.published_at IS NOT NULL AND p.status<>'arquivado'`, [code]);
   if (!p) return null;
   const photos = await q<any>(`SELECT id,caption,is_cover FROM files WHERE property_id=$1 AND category='foto' AND visibility='publico' ORDER BY is_cover DESC, position LIMIT 40`, [p.id]);
   const vfiles = await q<any>(`SELECT id,caption,mime FROM files WHERE property_id=$1 AND category='video' AND visibility='publico' ORDER BY position, created_at LIMIT 3`, [p.id]);
@@ -46,6 +53,9 @@ export async function loadPublic(code: string) {
     latitude: p.show_exact_location ? p.latitude : null, longitude: p.show_exact_location ? p.longitude : null,
     map: mapPoint(p),
     prices: p.show_price ? { venda: p.price_sale, aluguel: p.price_rent, arrendamento: p.price_lease } : null,
+    fees: p.show_price ? publicFees(p.recurring_fees) : null,
+    suites: p.suites, area_built: p.area_built, published_at: p.published_at,
+    broker: p.broker_id ? { id: p.broker_id, name: p.broker_name, title: String(p.broker_card?.title ?? '').slice(0, 60), creci: String(p.broker_card?.creci ?? '').slice(0, 30), photo: !!p.broker_photo } : null,
     area_total: p.area_total, area_unit: p.area_unit, bedrooms: p.bedrooms, bathrooms: p.bathrooms, parking: p.parking, features: p.features ?? [],
     rural: p.kind === 'rural' ? { water_sources: rd.water_sources ?? [], activities: rd.activities ?? [] } : null, // registro declarado NÃO é público
     coastal: (p.location_tags ?? []).includes('litoral') ? { beach_distance_m: cd.beach_distance_m ?? null, sea_view: !!cd.sea_view } : null,

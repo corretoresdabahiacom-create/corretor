@@ -35,7 +35,8 @@ async function loadVitrine(slug: string) {
   const org = await q1<any>(`SELECT id,name,slug,plan,brand,site,public_name,public_whatsapp,public_badge FROM organizations WHERE slug=$1`, [slug]);
   if (!org) return null;
   const rows = await q<any>(
-    `SELECT p.id,p.public_code,p.latitude,p.longitude,p.show_exact_location,p.title,p.description,p.kind,p.subtype,p.purposes,p.location_tags,p.city,p.state,p.neighborhood,p.price_sale,p.price_rent,p.price_lease,p.show_price,p.area_total,p.area_unit,p.bedrooms,p.bathrooms,p.parking,p.featured,p.features,jsonb_array_length(p.videos) AS video_count,
+    `SELECT p.id,p.public_code,p.latitude,p.longitude,p.show_exact_location,p.title,p.description,p.kind,p.subtype,p.purposes,p.location_tags,p.city,p.state,p.neighborhood,p.price_sale,p.price_rent,p.price_lease,p.show_price,p.area_total,p.area_unit,p.bedrooms,p.bathrooms,p.parking,p.featured,p.features,p.published_at,p.recurring_fees,p.area_built,jsonb_array_length(p.videos) AS video_count,
+       ARRAY(SELECT f.id FROM files f WHERE f.property_id=p.id AND f.category='foto' AND f.visibility='publico' ORDER BY f.is_cover DESC, f.position LIMIT 5) AS photo_ids,
        (SELECT f.id FROM files f WHERE f.property_id=p.id AND f.category='foto' AND f.visibility='publico' ORDER BY f.is_cover DESC, f.position LIMIT 1) AS cover_id,
        (SELECT count(*)::int FROM files f WHERE f.property_id=p.id AND f.category='foto' AND f.visibility='publico') AS photo_count
      FROM properties p WHERE p.org_id=$1 AND p.published_at IS NOT NULL AND p.status='disponivel' ORDER BY p.featured DESC, p.published_at DESC LIMIT 200`, [org.id]);

@@ -93,14 +93,14 @@ export function socialUrl(kind: 'instagram' | 'facebook', v: string): string | n
 }
 
 // ---------- filtros da lista de imóveis (usados no servidor; links compartilháveis) ----------
-export type Filters = { fin?: 'venda' | 'aluguel' | 'temporada' | 'arrendamento'; tipo?: string; cidade?: string; zona?: 'urbano' | 'rural' | 'litoral'; min?: number; max?: number; quartos?: number; vagas?: number; area?: number; q?: string; ordem: 'recentes' | 'menor' | 'maior' | 'area' };
+export type Filters = { fin?: 'venda' | 'aluguel' | 'temporada' | 'arrendamento'; tipo?: string; cidade?: string; bairro?: string; zona?: 'urbano' | 'rural' | 'litoral'; min?: number; max?: number; quartos?: number; vagas?: number; area?: number; q?: string; ordem: 'recentes' | 'menor' | 'maior' | 'area' };
 const num = (v: unknown, lo = 0, hi = 1e10) => { const d = String(v ?? '').split(',')[0].replace(/\D/g, ''); const n = Number(d); return d && Number.isFinite(n) && n >= lo && n <= hi ? n : undefined; };
 export function parseFilters(qy: any): Filters {
   const s = (v: unknown, n = 80) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : undefined);
   const fin = s(qy.fin); const zona = s(qy.zona); const ordem = s(qy.ordem);
   return {
     fin: ['venda', 'aluguel', 'temporada', 'arrendamento'].includes(fin!) ? (fin as Filters['fin']) : undefined,
-    tipo: s(qy.tipo, 40)?.match(/^[a-z_]+$/) ? s(qy.tipo, 40) : undefined, cidade: s(qy.cidade),
+    tipo: s(qy.tipo, 40)?.match(/^[a-z_]+$/) ? s(qy.tipo, 40) : undefined, cidade: s(qy.cidade), bairro: s(qy.bairro),
     zona: ['urbano', 'rural', 'litoral'].includes(zona!) ? (zona as Filters['zona']) : undefined,
     min: num(qy.min), max: num(qy.max), quartos: num(qy.quartos, 0, 20), vagas: num(qy.vagas, 0, 20), area: num(qy.area),
     q: s(qy.q, 60), ordem: (['recentes', 'menor', 'maior', 'area'].includes(ordem!) ? ordem : 'recentes') as Filters['ordem'],
@@ -121,6 +121,7 @@ export function filterProps<T extends Record<string, any>>(rows: T[], f: Filters
     if (f.fin && !p.purposes.includes(f.fin)) return false;
     if (f.tipo && p.subtype !== f.tipo) return false;
     if (f.cidade && norm(p.city) !== norm(f.cidade)) return false;
+    if (f.bairro && norm(p.neighborhood) !== norm(f.bairro)) return false;
     if (f.zona === 'litoral' && !(p.location_tags ?? []).includes('litoral')) return false;
     if ((f.zona === 'urbano' || f.zona === 'rural') && p.kind !== f.zona) return false;
     if (f.min != null || f.max != null) { const pr = priceFor(p, f.fin); if (pr == null || (f.min != null && pr < f.min) || (f.max != null && pr > f.max)) return false; }
