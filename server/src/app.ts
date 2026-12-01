@@ -10,6 +10,7 @@ import { dealRoutes } from './routes/deals.js';
 import { eventRoutes } from './routes/events.js';
 import { insightRoutes } from './routes/insights.js';
 import { fileRoutes } from './routes/files.js';
+import { BUILD_COMMIT } from './buildinfo.js';
 import { portalRoutes } from './routes/portal.js';
 import { calendarRoutes } from './routes/calendar.js';
 import { vitrineRoutes } from './routes/vitrine.js';
@@ -49,7 +50,7 @@ export async function buildApp(opts: { logger?: boolean; rateLimit?: boolean } =
     return reply.code(db === 'ok' ? 200 : 503).send({
       ok: db === 'ok', app: config.appName, db,
       runtime: (globalThis as any).navigator?.userAgent?.startsWith('Cloudflare') ? 'cloudflare-workers' : 'node',
-      commit: (process.env.GIT_COMMIT ?? '').slice(0, 7) || undefined,
+      commit: (process.env.GIT_COMMIT ?? '').slice(0, 7) || BUILD_COMMIT || undefined,
     });
   });
 

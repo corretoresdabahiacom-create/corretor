@@ -8,7 +8,7 @@ Um único **Cloudflare Worker** serve a API (`/api`), as páginas públicas (`/p
 
 ## Como está publicado hoje (Workers Builds, pelo painel)
 O Worker `corretor` está ligado ao repositório no painel da Cloudflare e **publica sozinho a cada push em `main`**.
-- **Build command:** `npm run build` · **Deploy command:** `npx wrangler deploy` · **Root directory:** `/`. Funciona assim; opcionalmente, use `npx wrangler deploy --var GIT_COMMIT:$WORKERS_CI_COMMIT_SHA` para o `/api/health` mostrar o commit no ar.
+- **Build command:** `npm run build` · **Deploy command:** `npx wrangler deploy` · **Root directory:** `/`. O `npm run build` grava o commit (`WORKERS_CI_COMMIT_SHA`) em `server/src/buildinfo.ts`, e o `/api/health` mostra `commit` com a versão no ar.
 - **Migrações:** o próprio Worker aplica as pendentes na primeira requisição depois de cada deploy (estão embutidas no bundle; trava no banco evita aplicar duas vezes). Não é preciso rodar nada no build. `AUTO_MIGRATE=false` desliga.
 - **Segredos do Worker** (Settings → Variables and Secrets, tipo **Secret**): `DATABASE_URL` (Neon `production`, terminando em `?sslmode=require`), `FORM_SECRET` (≥ 24 caracteres aleatórios, ex.: `openssl rand -hex 32`) e `PUBLIC_ORIGIN` (o endereço https do Worker, ex. `https://corretor.SEUSUBDOMINIO.workers.dev`, sem barra no fim — se vier com barra, o app tolera). Segredos sobrevivem aos deploys; variáveis comuns criadas no painel são apagadas a cada deploy.
 - **Faltou algo?** Em vez do "Error 1101" genérico, o Worker responde 503 dizendo **quais** itens faltam (só os nomes, nunca os valores) — no app, na vitrine e em `/api/health`.
