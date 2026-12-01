@@ -5,6 +5,8 @@ import { ApiError, get, patch, post } from '../api';
 import { useSession } from '../session';
 import { Async, Empty, Field, useAsync, useConfirm, useToast } from '../ui';
 import { dateBR, maskPhone as phoneBR } from '../format';
+const brl = (n: number) => Number(n).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+const PAY: Record<string, string> = { a_vista: 'à vista', financiamento: 'financiamento', fgts: 'financiamento + FGTS', consorcio: 'consórcio', permuta: 'permuta', parcelado: 'parcelado c/ proprietário', outro: 'outra forma' };
 
 /** Cartão de divulgação na tela do imóvel: publicar, copiar link, compartilhar e ver números. */
 export function PortalCard({ propertyId, canWrite }: { propertyId: string; canWrite: boolean }) {
@@ -51,7 +53,8 @@ function Leads() {
           <div style={{ flex: 1 }}><b>{l.name}</b> <span className="small muted">{dateBR(l.created_at)}</span>
             <div className="small">{[l.phone && phoneBR(l.phone), l.email].filter(Boolean).join(' · ')}</div>
             {l.kind === 'avaliacao' ? <div className="small"><span className="chip warn">Pedido de avaliação</span> {l.details?.property_type} · {l.details?.address}</div> : <div className="small muted">Imóvel: <Link to={`/imoveis/${l.property_id}`}>{l.property_code} · {l.property_title}</Link></div>}
-            {l.details?.visit?.date && <div className="small"><span className="chip warn">Pediu visita</span> {dateBR(l.details.visit.date)}{l.details.visit.period ? ' · ' + ({ manha: 'manhã', tarde: 'tarde', noite: 'noite' } as any)[l.details.visit.period] : ''}</div>}
+            {l.details?.visit?.date && <div className="small"><span className="chip warn">{l.details.visit.time ? 'Visita marcada na agenda' : 'Pediu visita'}</span> {dateBR(l.details.visit.date)}{l.details.visit.time ? ` às ${l.details.visit.time.replace(':00', 'h')} (confirme com o cliente)` : l.details.visit.period ? ' · ' + ({ manha: 'manhã', tarde: 'tarde', noite: 'noite' } as any)[l.details.visit.period] : ''}</div>}
+            {l.kind === 'proposta' && l.details?.proposal && <div className="small"><span className="chip ok">Proposta</span> <b>{brl(l.details.proposal.amount)}{l.details.proposal.purpose === 'aluguel' ? '/mês' : ''}</b> · {PAY[l.details.proposal.payment] ?? l.details.proposal.payment}{l.details.proposal.down_payment ? ` · entrada ${brl(l.details.proposal.down_payment)}` : ''}{l.details.proposal.asked ? ` · pedido ${brl(l.details.proposal.asked)} (${Math.round((l.details.proposal.amount / l.details.proposal.asked - 1) * 100)}%)` : ''}{l.details.proposal.valid_until ? ` · válida até ${dateBR(l.details.proposal.valid_until)}` : ''}</div>}
             {l.message && <div className="small">“{l.message}”</div>}</div>
           {can('people.write') && <div className="stack">
             <button className="btn small primary" onClick={async () => { try { const r = await post(`/api/leads/${l.id}/convert`); toast(r.existing ? 'Vinculado a cadastro existente' : 'Pessoa criada'); st.reload(); } catch (e) { toast(e instanceof ApiError ? e.message : 'Erro'); } }}>Virar cliente</button>

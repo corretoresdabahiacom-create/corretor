@@ -107,7 +107,28 @@ function MyCard({ data, reload }: { data: any; reload: () => void }) {
   );
 }
 
-const TABS: [string, string, string][] = [['site', 'Site', 'store'], ['marca', 'Identidade', 'palette'], ['cartao', 'Cartão', 'card'], ['divulgar', 'Divulgar', 'share']];
+const TABS: [string, string, string][] = [['site', 'Site', 'store'], ['marca', 'Identidade', 'palette'], ['cartao', 'Cartão', 'card'], ['divulgar', 'Divulgar', 'share'], ['portais', 'Portais', 'globe']];
+
+/** Integração com ZAP Imóveis, Viva Real, OLX e Imovelweb por XML (VRSync), atualizado sozinho. */
+function PortalsFeed() {
+  const toast = useToast(); const st = useAsync(() => get('/api/portal-feed'), []);
+  return (
+    <section className="card stack"><h2>Anunciar nos portais</h2>
+      <p className="small muted">Copie o link abaixo e cadastre-o como <b>integração por XML (carga automática / VRSync)</b> no painel de anunciante de cada portal. Os portais leem o link algumas vezes por dia: imóvel publicado aqui entra lá, imóvel vendido ou despublicado sai.</p>
+      <Async state={st}>{(d) => (<>
+        <input readOnly value={d.url} onFocus={(e) => e.target.select()} aria-label="Link do XML para os portais" />
+        <div className="row"><button className="btn primary" onClick={() => { navigator.clipboard?.writeText(d.url); toast('Link copiado'); }}>Copiar link</button><a className="btn" href={d.url} target="_blank" rel="noreferrer">Ver XML</a></div>
+        <div className="small"><b>{d.count}</b> imóvel(is) no arquivo agora.</div>
+        {(d.hidden_price > 0 || d.no_price > 0 || d.no_photo > 0) && <div className="alert warn small">{d.hidden_price > 0 && <div>{d.hidden_price} imóvel(is) com “valor sob consulta” ficam fora: os portais exigem preço.</div>}{d.no_price > 0 && <div>{d.no_price} imóvel(is) sem preço de venda ou aluguel ficam fora.</div>}{d.no_photo > 0 && <div>{d.no_photo} imóvel(is) sem foto pública: os portais podem recusar.</div>}</div>}
+        <details className="small"><summary>Onde cadastrar em cada portal</summary><ul>
+          <li><b>ZAP Imóveis, Viva Real e OLX</b> (Grupo OLX): no <i>Canal Pro</i>, menu Integração → Carga por XML → informe o link e o formato “VRSync”.</li>
+          <li><b>Imovelweb</b>: na área do anunciante, Integrações → XML; se pedirem, informe que o formato é VRSync (Viva Real).</li>
+          <li>Outros portais (Chaves na Mão, 62imóveis, Wimoveis…) costumam aceitar o mesmo link. A cobrança e o limite de anúncios são do seu plano em cada portal.</li></ul></details>
+        <p className="small muted">O link é secreto: quem tiver o link vê só o que já está público no seu site. O endereço exato só vai quando o imóvel permite mostrar a localização exata.</p>
+      </>)}</Async>
+    </section>
+  );
+}
 
 export default function Vitrine() {
   const { can } = useSession(); const toast = useToast();
@@ -122,6 +143,7 @@ export default function Vitrine() {
       <div className="page-head"><h1>Site e cartão</h1><Async state={st}>{(d) => <a className="btn small right" href={d.vitrine_url} target="_blank" rel="noreferrer"><Icon name="eye" size={16} />Ver site</a>}</Async></div>
       <div className="tabs" role="tablist">{tabs.map(([k, l, ic]) => <button key={k} role="tab" aria-selected={tab === k} className={`btn small ${tab === k ? 'primary' : ''}`} onClick={() => setTab(k)}><Icon name={ic} size={17} />{l}</button>)}</div>
       {tab === 'site' && admin && <SiteEditor />}
+      {tab === 'portais' && admin && <PortalsFeed />}
       <Async state={st}>{(d) => (
         <>
           {tab === 'marca' && admin && <BrandForm data={d} reload={st.reload} />}

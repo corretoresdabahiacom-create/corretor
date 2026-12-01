@@ -309,6 +309,7 @@ export function PropertyDetail() {
           <WhatsAppMessageCard propertyId={id!} purposes={p.purposes ?? []} />
           <FilesPanel base={`/api/properties/${id}`} photos canWrite={can('properties.write')} canDocs={can('properties.internal')} />
           <VideosPanel id={id!} initial={p.videos ?? []} canWrite={can('properties.write')} />
+          <TourPanel id={id!} initial={p.tour_url ?? ''} canWrite={can('properties.write')} />
           {p.owner && <section className="card"><h2>Proprietário</h2><Link to={`/pessoas/${p.owner.id}`}>{p.owner.name}</Link></section>}
           {p.internal_notes && <section className="card"><h2>Observações internas</h2><p>{p.internal_notes}</p></section>}
           <section className="card"><h2>Clientes compatíveis</h2>
@@ -322,6 +323,20 @@ export function PropertyDetail() {
         </>
       )}
     </Async>
+  );
+}
+
+/** Tour virtual 360° (Matterport, Kuula, Momento360 ou Street View do Google): aparece incorporado na página do imóvel. */
+function TourPanel({ id, initial, canWrite }: { id: string; initial: string; canWrite: boolean }) {
+  const toast = useToast(); const [url, setUrl] = useState(initial); const [saved, setSaved] = useState(initial); const [err, setErr] = useState('');
+  const save = async (v: string | null) => { setErr(''); try { const r = await put(`/api/properties/${id}/tour`, { url: v }); setSaved(r.tour_url ?? ''); setUrl(r.tour_url ?? ''); toast(v ? 'Tour salvo' : 'Tour removido'); } catch (e) { setErr(e instanceof ApiError ? e.message : 'Erro'); } };
+  return (
+    <section className="card stack"><h2>Tour virtual 360°</h2>
+      <p className="small muted">Cole o link de compartilhamento do <b>Matterport</b>, <b>Kuula</b> ou <b>Momento360</b>, ou o código “incorporar mapa” do Street View no Google Maps. O tour aparece dentro da página do imóvel.</p>
+      {canWrite ? <><Field label="Link do tour"><input value={url} inputMode="url" onChange={(e) => setUrl(e.target.value)} placeholder="https://my.matterport.com/show/?m=…" /></Field>
+        <div className="row"><button className="btn primary" disabled={!url.trim() || url.trim() === saved} onClick={() => save(url.trim())}>Salvar tour</button>{saved && <button className="btn danger" onClick={() => save(null)}>Remover</button>}</div></> : saved ? <a href={saved} target="_blank" rel="noreferrer">{saved}</a> : <p className="small muted">Sem tour.</p>}
+      {err && <div className="alert err" role="alert">{err}</div>}
+    </section>
   );
 }
 

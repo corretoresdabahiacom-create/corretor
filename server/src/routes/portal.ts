@@ -11,9 +11,16 @@ import { limitProblem, usage } from '../lib/plans.js';
 import { storage } from '../lib/storage.js';
 import { thumb as makeThumb } from '../lib/image.js';
 import { ByteCache, defaultCacheBytes } from '../lib/byteCache.js';
+import { freeSlots, slotStart, tourEmbed } from '../lib/extras.js';
 const thumbs = new ByteCache<{ data: Buffer; mime: string }>(defaultCacheBytes()); // miniaturas em memória, limitado por bytes
 
 const rl = (max: number, timeWindow: string) => ({ config: { rateLimit: process.env.RATE_LIMIT_DISABLED === 'true' ? false : { max, timeWindow } } });
+const brlTxt = (n: unknown) => Number(n).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+const PAY: Record<string, string> = { a_vista: 'à vista', financiamento: 'financiamento', fgts: 'financiamento com FGTS', consorcio: 'carta de consórcio', permuta: 'permuta', parcelado: 'parcelado com o proprietário', outro: 'outra forma' };
+export function proposalText(p: any) {
+  if (!p) return 'sem detalhes';
+  return [`${brlTxt(p.amount)}${p.purpose === 'aluguel' ? '/mês' : ''}`, PAY[p.payment] ?? p.payment, p.down_payment ? `entrada de ${brlTxt(p.down_payment)}` : '', p.asked ? `pedido: ${brlTxt(p.asked)}` : '', p.valid_until ? `válida até ${String(p.valid_until).split('-').reverse().join('/')}` : ''].filter(Boolean).join(', ');
+}
 export const CONSENT_TEXT = 'Autorizo que a imobiliária use meus dados de contato para responder a este interesse no imóvel.';
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 const brl = (n: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(n);
@@ -64,6 +71,7 @@ export async function loadPublic(code: string) {
     video_files: vfiles.map((f) => ({ id: f.id, caption: f.caption, mime: f.mime, url: `/api/public/video/${f.id}` })),
     photos: photos.map((f) => ({ id: f.id, caption: f.caption, url: `/api/public/files/${f.id}` })),
     plans: plans.map((f) => ({ id: f.id, caption: f.caption, url: `/api/public/files/${f.id}` })),
+    tour: p.tour_url ? tourEmbed(p.tour_url) : null,
     price_drop: p.show_price ? p.price_drop ?? null : null,
     agency: { name: p.public_name || p.org_name, whatsapp: p.public_whatsapp, badge: p.public_badge || p.plan === 'gratuito', slug: p.org_slug },
     _id: p.id, _org: p.org_id,
@@ -154,6 +162,24 @@ export async function portalRoutes(app: FastifyInstance) {
     return reply.header('content-type', f.mime).header('cache-control', 'public, max-age=3600').header('x-content-type-options', 'nosniff').send(data);
   });
 
+  /** Quem recebe as visitas do imóvel: o corretor responsável (ativo) ou, se não houver, o administrador mais antigo. */
+  async function visitOwner(propertyId: string): Promise<string | null> {
+    const r = await q1<any>(`SELECT COALESCE((SELECT u.id FROM users u WHERE u.id=p.broker_user_id AND u.org_id=p.org_id AND u.active),
+      (SELECT u.id FROM users u WHERE u.org_id=p.org_id AND u.active AND u.role='admin' ORDER BY u.created_at LIMIT 1)) AS id FROM properties p WHERE p.id=$1`, [propertyId]);
+    return r?.id ?? null;
+  }
+  app.get('/api/public/p/:code/slots', rl(120, '1 minute'), async (req, reply) => {
+    const code = String((req.params as any).code), date = String((req.query as any).date ?? '');
+    const p = /^[a-z0-9]{6,12}$/.test(code) ? await q1<any>(`SELECT id FROM properties WHERE public_code=$1 AND published_at IS NOT NULL AND status='disponivel'`, [code]) : null;
+    if (!p) return reply.code(404).send({ error: 'Anúncio não encontrado.' });
+    const days = (new Date(`${date}T12:00:00-03:00`).getTime() - Date.now()) / 86400000;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !(days > -1) || days > 60) return { date, slots: [] };
+    const owner = await visitOwner(p.id);
+    if (!owner) return { date, slots: [] };
+    const busy = await q<any>(`SELECT starts_at,ends_at FROM events WHERE owner_user_id=$1 AND status IN ('agendado','reagendado') AND starts_at < $3 AND ends_at > $2`, [owner, `${date}T00:00:00-03:00`, `${date}T23:59:59-03:00`]);
+    return reply.header('cache-control', 'no-store').send({ date, slots: freeSlots(date, busy) });
+  });
+
   app.post('/api/public/leads', rl(5, '1 hour'), async (req, reply) => {
     const b = z.object({
       code: z.string().regex(/^[a-z0-9]{6,12}$/), token: z.string().max(200), name: z.string().trim().min(2, 'Informe seu nome.').max(120),
@@ -162,6 +188,7 @@ export async function portalRoutes(app: FastifyInstance) {
       website: z.string().max(200).default(''), ref: z.string().max(80).optional(), cf_token: z.string().max(2048).optional(),
       // pedido de visita (opcional): data desejada e período; o corretor confirma por contato
       visit_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data de visita inválida.').optional(), visit_period: z.enum(['manha', 'tarde', 'noite']).optional(),
+      visit_time: z.string().regex(/^([01]\d|2[0-3]):00$/, 'Horário inválido.').optional(),
     }).parse(req.body);
     if (b.website) return reply.code(201).send({ ok: true }); // honeypot: finge sucesso, não grava
     if (b.visit_date) {
@@ -180,8 +207,27 @@ export async function portalRoutes(app: FastifyInstance) {
     if (!p) return reply.code(404).send({ error: 'Anúncio não encontrado.' });
     const phone = b.phone ? normalizePhone(b.phone) : null;
     const dup = await q1(`SELECT 1 FROM portal_leads WHERE property_id=$1 AND created_at > now() - interval '24 hours' AND ((phone IS NOT NULL AND phone=$2) OR (email IS NOT NULL AND email=$3))`, [p.id, phone, b.email ?? null]);
-    if (!dup) {
-      const details = b.visit_date ? { visit: { date: b.visit_date, period: b.visit_period ?? null } } : {};
+    // Horário escolhido na agenda do corretor: reserva o horário (evento "visita" a confirmar) na mesma transação.
+    let eventId: string | null = null;
+    if (b.visit_date && b.visit_time) {
+      const owner = await visitOwner(p.id);
+      if (!owner) return reply.code(400).send({ error: 'Agendamento indisponível para este imóvel. Escolha um período.' });
+      const start = slotStart(b.visit_date, Number(b.visit_time.slice(0, 2))), end = new Date(start.getTime() + 3600000);
+      const r = await tx(async (c) => {
+        await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`visit:${owner}`]);
+        const busy = (await c.query(`SELECT starts_at,ends_at FROM events WHERE owner_user_id=$1 AND status IN ('agendado','reagendado') AND starts_at < $3 AND ends_at > $2`, [owner, start.toISOString(), end.toISOString()])).rows;
+        if (!freeSlots(b.visit_date!, busy).includes(b.visit_time!)) return null;
+        const pr = (await c.query('SELECT title,code FROM properties WHERE id=$1', [p.id])).rows[0];
+        return (await c.query(`INSERT INTO events(org_id,type,title,starts_at,ends_at,owner_user_id,property_id,instructions,status,source,reminder_minutes)
+          VALUES ($1,'visita',$2,$3,$4,$5,$6,$7,'agendado','site','{60,1440}') RETURNING id`,
+          [p.org_id, `Visita (pedida pelo site): ${b.name}`.slice(0, 200), start.toISOString(), end.toISOString(), owner, p.id,
+            `Imóvel ${pr.code} — ${pr.title}. Contato: ${[phone, b.email].filter(Boolean).join(' · ')}. Confirme a visita com o cliente.${b.message ? `\nMensagem: ${b.message}` : ''}`.slice(0, 2000)])).rows[0].id as string;
+      });
+      if (!r) return reply.code(409).send({ error: 'Esse horário acabou de ser ocupado. Escolha outro.' });
+      eventId = r;
+    }
+    if (!dup || eventId) {
+      const details = b.visit_date ? { visit: { date: b.visit_date, period: b.visit_period ?? null, ...(b.visit_time ? { time: b.visit_time, event_id: eventId } : {}) } } : {};
       await q(`INSERT INTO portal_leads(org_id,property_id,name,phone,email,message,consent_text,ref,ip_hash,details) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
         [p.org_id, p.id, b.name, phone, b.email ?? null, b.message ?? null, CONSENT_TEXT, b.ref ?? null, crypto.createHash('sha256').update(req.ip + config.formSecret).digest('hex').slice(0, 24), JSON.stringify(details)]);
       await bump(p.org_id, p.id, 'lead');
@@ -197,6 +243,7 @@ export async function portalRoutes(app: FastifyInstance) {
       phone: z.string().trim().max(30).optional(), email: z.string().trim().toLowerCase().email('E-mail inválido.').max(200).optional(),
       property_type: z.enum(['casa', 'apartamento', 'terreno', 'rural', 'comercial', 'outro']), address: z.string().trim().min(3, 'Informe o bairro e a cidade do imóvel.').max(200),
       message: z.string().trim().max(1000).optional(), consent: z.literal(true, { message: 'É preciso autorizar o contato.' }), website: z.string().max(200).default(''),
+      area: z.number().positive().max(1e9).optional(),
     }).parse(req.body);
     if (b.website) return reply.code(201).send({ ok: true });
     if (!tokenOk(`v:${slug}`, b.token)) return reply.code(400).send({ error: 'Formulário expirado. Recarregue a página e tente de novo.' });
@@ -207,7 +254,7 @@ export async function portalRoutes(app: FastifyInstance) {
     const phone = b.phone ? normalizePhone(b.phone) : null;
     const dup = await q1(`SELECT 1 FROM portal_leads WHERE org_id=$1 AND kind='avaliacao' AND created_at > now() - interval '24 hours' AND ((phone IS NOT NULL AND phone=$2) OR (email IS NOT NULL AND email=$3))`, [org.id, phone, b.email ?? null]);
     if (!dup) await q(`INSERT INTO portal_leads(org_id,property_id,kind,details,name,phone,email,message,consent_text,ref,ip_hash) VALUES ($1,NULL,'avaliacao',$2,$3,$4,$5,$6,$7,'vitrine',$8)`,
-      [org.id, JSON.stringify({ property_type: b.property_type, address: b.address }), b.name, phone, b.email ?? null, b.message ?? null, CONSENT_TEXT, crypto.createHash('sha256').update(req.ip + config.formSecret).digest('hex').slice(0, 24)]);
+      [org.id, JSON.stringify({ property_type: b.property_type, address: b.address, ...(b.area ? { area_m2: b.area } : {}) }), b.name, phone, b.email ?? null, b.message ?? null, CONSENT_TEXT, crypto.createHash('sha256').update(req.ip + config.formSecret).digest('hex').slice(0, 24)]);
     return reply.code(201).send({ ok: true });
   });
 
@@ -277,7 +324,7 @@ export async function portalRoutes(app: FastifyInstance) {
           `INSERT INTO people(org_id,kind,name,phones,emails,source,consent,owner_user_id,created_by,updated_by) VALUES ($1,'fisica',$2,$3,$4,'portal',$5,$6,$7,$7) RETURNING id`,
           [req.user!.orgId, l.name, l.phone ? [l.phone] : [], l.email ? [l.email] : [], JSON.stringify({ contact_ok: true, via: 'portal', text: l.consent_text, at: l.consent_at }), l.broker_user_id ?? req.user!.id, req.user!.id])).rows[0];
       }
-      await c.query(`INSERT INTO person_interactions(org_id,person_id,type,body,user_id) VALUES ($1,$2,'nota',$3,$4)`, [req.user!.orgId, person.id, l.kind === 'avaliacao' ? `Pediu avaliação de imóvel pela vitrine (${[l.details?.property_type, l.details?.address].filter(Boolean).join(' — ') || 'sem detalhes'}).${l.message ? ` Mensagem: ${l.message}` : ''}` : `Interesse pelo portal no imóvel “${l.title}”.${l.message ? ` Mensagem: ${l.message}` : ''}`, req.user!.id]);
+      await c.query(`INSERT INTO person_interactions(org_id,person_id,type,body,user_id) VALUES ($1,$2,'nota',$3,$4)`, [req.user!.orgId, person.id, l.kind === 'proposta' ? `Proposta pelo site no imóvel “${l.title}”: ${proposalText(l.details?.proposal)}.${l.message ? ` Mensagem: ${l.message}` : ''}` : l.kind === 'avaliacao' ? `Pediu avaliação de imóvel pela vitrine (${[l.details?.property_type, l.details?.address].filter(Boolean).join(' — ') || 'sem detalhes'}).${l.message ? ` Mensagem: ${l.message}` : ''}` : `Interesse pelo portal no imóvel “${l.title}”.${l.message ? ` Mensagem: ${l.message}` : ''}`, req.user!.id]);
       await c.query(`UPDATE portal_leads SET status='convertido', person_id=$2, handled_by=$3, handled_at=now() WHERE id=$1`, [id, person.id, req.user!.id]);
       return { code: 200, person_id: person.id, existing };
     });

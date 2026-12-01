@@ -9,7 +9,7 @@ export const CSP_DIRECTIVES: Record<string, string[]> = {
   'script-src': ["'self'", "'unsafe-inline'", 'https://challenges.cloudflare.com'],
   'style-src': ["'self'", "'unsafe-inline'"],
   'img-src': ["'self'", 'data:', 'https://tile.openstreetmap.org'], // tiles do mapa (OpenStreetMap)
-  'frame-src': ["'self'", 'https://challenges.cloudflare.com', 'https://www.youtube-nocookie.com', 'https://player.vimeo.com'],
+  'frame-src': ["'self'", 'https://challenges.cloudflare.com', 'https://www.youtube-nocookie.com', 'https://player.vimeo.com', 'https://my.matterport.com', 'https://kuula.co', 'https://momento360.com', 'https://www.google.com'], // vídeos e tour 360°
   'connect-src': ["'self'"],
   'object-src': ["'none'"],
   'frame-ancestors': ["'self'"], // o editor do site mostra a pré-visualização em iframe da mesma origem

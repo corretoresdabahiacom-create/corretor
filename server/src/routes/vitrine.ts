@@ -16,6 +16,7 @@ import { CONSENT_TEXT, bump, formToken, loadPublic } from './portal.js';
 import { DEFAULT_SITE, parseFilters, hasFilters, hoodSlug, siteInput, siteOf, videosInput } from '../lib/site.js';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
+import { marketStats } from '../lib/extras.js';
 import { renderCompare, renderFavorites, renderHome, renderProperty, vcard, type SiteCtx } from '../lib/siteRender.js';
 import { DEFAULT_APP_THEME, appThemeInput, appThemeOf, effectiveTheme } from '../lib/appTheme.js';
 
@@ -73,7 +74,7 @@ export async function vitrineRoutes(app: FastifyInstance) {
     // Conta só a chegada (sem filtros), nunca robôs nem a pré-visualização do editor.
     if (!preview && !hasFilters(f) && !isBot(req))
       await q(`INSERT INTO vitrine_stats(org_id,day,source,n) VALUES ($1,CURRENT_DATE,$2,1) ON CONFLICT (org_id,day,source) DO UPDATE SET n=vitrine_stats.n+1`, [v.org.id, source]);
-    const html = renderHome(await ctxOf(v, preview), v.rows, f, formToken(`v:${v.org.slug}`), CONSENT_TEXT);
+    const html = renderHome(await ctxOf(v, preview), v.rows, f, formToken(`v:${v.org.slug}`), CONSENT_TEXT, { market: marketStats(v.rows) });
     return reply.header('cache-control', preview ? 'no-store' : 'public, max-age=60').type('text/html; charset=utf-8').send(html);
   });
 
@@ -85,7 +86,7 @@ export async function vitrineRoutes(app: FastifyInstance) {
     if (!v || !name) return reply.code(404).type('text/html').send(NOT_FOUND(`Não há imóveis neste bairro agora. <a href="/v/${esc(String(slug))}">Ver todos os imóveis</a>`));
     const rows = v.rows.filter((r) => r.neighborhood && hoodSlug(r.neighborhood) === hood);
     const f = { ...parseFilters(req.query as any), bairro: undefined };
-    const html = renderHome(await ctxOf(v, false), rows, f, formToken(`v:${v.org.slug}`), CONSENT_TEXT, { hood: { name, slug: String(hood) }, allRows: v.rows });
+    const html = renderHome(await ctxOf(v, false), rows, f, formToken(`v:${v.org.slug}`), CONSENT_TEXT, { hood: { name, slug: String(hood) }, allRows: v.rows, market: marketStats(v.rows) });
     return reply.header('cache-control', 'public, max-age=300').type('text/html; charset=utf-8').send(html);
   });
 
@@ -118,7 +119,7 @@ export async function vitrineRoutes(app: FastifyInstance) {
     const me = v.rows.find((r) => r.public_code === d.code);
     const similar = v.rows.filter((r) => r.public_code !== d.code && (r.kind === d.kind) && r.purposes.some((x: string) => d.purposes.includes(x)))
       .sort((a, b) => Number(b.city === me?.city) - Number(a.city === me?.city)).slice(0, 3);
-    const html = renderProperty(await ctxOf(v, preview), d, similar, formToken(d.code), CONSENT_TEXT);
+    const html = renderProperty(await ctxOf(v, preview), d, similar, formToken(d.code), CONSENT_TEXT, { market: marketStats(v.rows) });
     return reply.header('cache-control', preview ? 'no-store' : 'public, max-age=60').header('referrer-policy', 'strict-origin-when-cross-origin').type('text/html; charset=utf-8').send(html);
   });
 
