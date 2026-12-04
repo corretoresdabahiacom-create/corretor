@@ -28,7 +28,8 @@ describe('Fase 29 — logomarca desenhada em todos os modelos', () => {
     expect((await admin.get('/api/brand')).body.brand.logo_name).toBe('ImobFlow');
     const slug = (await admin.get('/api/brand')).body.vitrine_url.split('/v/')[1].replace(/\?.*/, '');
     const h = (await app.inject({ method: 'GET', url: `/v/${slug}`, headers: { 'user-agent': 'Mozilla/5.0' } })).body as string;
-    expect(h).toMatch(/<a class="lg"[^>]*><span class="lgm[^"]*"[^>]*><svg class="emb"/);
-    expect(h).toContain('<span class="wm"><b>IMOB</b><i>FLOW</i></span>');
+    expect(h).toMatch(/<a class="lg"[^>]*><span role="img" class="lgm[^"]*"[^>]*><svg class="emb"/);
+    const header = h.slice(h.indexOf('<header'), h.indexOf('</header>'));
+    expect(header).not.toContain('class="wm"'); // só o emblema, sem o nome
   });
 });
