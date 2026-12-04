@@ -36,12 +36,13 @@ describe('Fase 29 — logomarca desenhada em todos os modelos', () => {
     const { admin } = await newOrg(app, 'Ident');
     const bad = await admin.patch('/api/site', { identity: { creci_uf: 'XX' } });
     expect(bad.status).toBe(400);
-    const ok = await admin.patch('/api/site', { identity: { name: 'Lima Imóveis', broker: 'Arnaldo Lima', creci_uf: 'BA', creci_num: '31.262', footer_name: 'Lima Imóveis Ltda', footer_address: 'Rua A, 10 - Salvador/BA' } });
+    const ok = await admin.patch('/api/site', { identity: { name: 'Lima Imóveis', broker: 'Arnaldo Lima', creci_uf: 'BA', creci_num: '31.262', footer_name: 'Lima Imóveis Ltda', footer_address: 'Rua A, 10 - Salvador/BA', contact: '(75) 99966-0733' } });
     expect(ok.status).toBe(200);
     expect((await admin.get('/api/site')).body.site.identity.creci_num).toBe('31.262');
     const slug = (await admin.get('/api/brand')).body.vitrine_url.split('/v/')[1].replace(/\?.*/, '');
     const h = (await app.inject({ method: 'GET', url: `/v/${slug}`, headers: { 'user-agent': 'Mozilla/5.0' } })).body as string;
     expect(h).toContain('Arnaldo Lima - CRECI/BA 31.262');
+    expect(h).toContain('<p class="bkc">(75) 99966-0733</p>');
     expect(h).toContain('<b>Lima Imóveis Ltda</b>');
     expect(h).toContain('Rua A, 10 - Salvador/BA');
     expect(h).toContain('Lima Imóveis');
