@@ -1,11 +1,11 @@
 // Service worker do ImobFlow.
 // Guarda só o "casco" do app (HTML, JS, CSS, ícones) para abrir rápido e funcionar como app instalado.
 // Nunca guarda dados (/api) nem as páginas públicas (/p e /v), que sempre vêm da rede.
-const VERSION = 'v3';
+const VERSION = 'v4';
 const SHELL = `imobflow-shell-${VERSION}`;
 const ASSETS = `imobflow-assets-${VERSION}`;
 const PRECACHE = ['/', '/offline.html', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/favicon.svg'];
-const NETWORK_ONLY = [/^\/api\//, /^\/p\//, /^\/v\//, /^\/robots\.txt$/, /^\/sitemap\.xml$/];
+const NETWORK_ONLY = [/^\/api\//, /^\/p\//, /^\/v\//, /^\/a\//, /^\/d\//, /^\/c\//, /^\/robots\.txt$/, /^\/sitemap\.xml$/];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(SHELL).then((c) => c.addAll(PRECACHE))); });
 self.addEventListener('activate', (e) => {

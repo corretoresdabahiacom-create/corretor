@@ -290,3 +290,19 @@ html[data-cards] .kpis .card { border-left: 4px solid var(--brand); }
 .plist.lista .pcard .ph { grid-row: 1 / 3; aspect-ratio: auto; min-height: 190px; }
 @media (max-width: 620px) { .plist.lista .pcard { grid-template-columns: 1fr; } .plist.lista .pcard .ph { grid-row: auto; aspect-ratio: 4/3; min-height: 0; } }
 .viewsw { display: inline-flex; }
+
+/* Autorizações de publicidade: etapas e prévia do contrato */
+.steps { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 0; counter-reset: st; }
+.steps li { counter-increment: st; font-size: .82rem; padding: 6px 10px; border-radius: 999px; background: color-mix(in srgb, var(--muted) 12%, transparent); color: var(--muted); }
+.steps li::before { content: counter(st) '. '; font-weight: 700; }
+.steps li.done { background: var(--ok-soft); color: var(--ok); }
+.steps li.done::before { content: '✓ '; }
+.steps li.cur { background: var(--brand); color: #fff; font-weight: 700; }
+.contract-preview { font: 15px/1.55 Georgia, 'Times New Roman', serif; background: #fff; color: #111; padding: 22px 20px; border-radius: 10px; border: 1px solid var(--line); max-height: 70vh; overflow: auto; }
+.contract-preview h1 { font: 700 1.05rem/1.3 system-ui, sans-serif; text-align: center; margin: 0 0 14px; }
+.contract-preview h2 { font: 700 .9rem/1.3 system-ui, sans-serif; color: var(--brand); margin: 16px 0 6px; padding-bottom: 3px; border-bottom: 1px solid #e5e7eb; }
+.contract-preview p { margin: 4px 0; }
+.contract-preview .li { padding-left: 14px; }
+.contract-preview .ck span { display: inline-block; width: 15px; height: 15px; border: 1px solid #111; text-align: center; font: 700 11px/14px system-ui; margin-right: 6px; vertical-align: -2px; }
+.contract-preview .sg { margin-top: 26px; font-size: .9rem; }
+.contract-preview .sg hr { width: 260px; margin: 0 0 4px; border: 0; border-top: 1px solid #111; }

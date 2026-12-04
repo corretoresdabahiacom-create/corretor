@@ -20,6 +20,7 @@ import { seoRoutes } from './routes/seo.js';
 import { contractRoutes } from './routes/contracts.js';
 import { contractFinanceRoutes } from './routes/contractFinance.js';
 import { contractDocRoutes } from './routes/contractDocs.js';
+import { adAuthRoutes } from './routes/adAuth.js';
 import { contractExtrasRoutes } from './routes/contractExtras.js';
 import { stayRoutes } from './routes/stays.js';
 import { engageRoutes } from './routes/engage.js';
@@ -65,6 +66,7 @@ export async function buildApp(opts: { logger?: boolean; rateLimit?: boolean } =
   await app.register(contractRoutes);
   await app.register(contractFinanceRoutes);
   await app.register(contractDocRoutes);
+  await app.register(adAuthRoutes);
   await app.register(contractExtrasRoutes);
   await app.register(stayRoutes);
   await app.register(engageRoutes);

@@ -31,6 +31,7 @@ export async function privacyRoutes(app: FastifyInstance) {
       tarefas: await rows(`SELECT to_jsonb(t) - 'org_id' AS j FROM tasks t WHERE t.org_id=$1 AND t.person_id=$2`),
       eventos: await rows(`SELECT to_jsonb(e) - 'org_id' AS j FROM events e WHERE e.org_id=$1 AND e.person_id=$2`),
       documentos_de_contrato: await rows(`SELECT to_jsonb(d) - 'org_id' AS j FROM contract_docs d WHERE d.org_id=$1 AND d.person_id=$2 ORDER BY d.created_at`),
+      autorizacoes_de_publicidade: await rows(`SELECT to_jsonb(a) - 'org_id' || jsonb_build_object('arquivos', (SELECT COALESCE(jsonb_agg(jsonb_build_object('tipo', f.kind, 'arquivo', f.filename, 'sha256', f.sha256, 'recebido_em', f.created_at)), '[]'::jsonb) FROM ad_authorization_files f WHERE f.auth_id=a.id)) AS j FROM ad_authorizations a WHERE a.org_id=$1 AND a.person_id=$2 ORDER BY a.created_at`),
       arquivos: await rows(`SELECT to_jsonb(f) - 'org_id' - 'storage_key' AS j FROM files f WHERE f.org_id=$1 AND f.person_id=$2`),
       contratos: await rows(`SELECT to_jsonb(c) - 'org_id' AS j FROM contracts c WHERE c.org_id=$1 AND (c.owner_person_id=$2 OR c.counterparty_person_id=$2)`),
       imoveis_como_proprietario: await rows(`SELECT jsonb_build_object('codigo', p.code, 'titulo', p.title, 'status', p.status) AS j FROM properties p WHERE p.org_id=$1 AND p.owner_person_id=$2`),
@@ -56,6 +57,8 @@ export async function privacyRoutes(app: FastifyInstance) {
       keys = (await c.query('SELECT storage_key FROM files WHERE org_id=$1 AND person_id=$2', [org, id])).rows.map((r) => r.storage_key);
       await c.query('DELETE FROM files WHERE org_id=$1 AND person_id=$2', [org, id]);
       await c.query('DELETE FROM contract_docs WHERE org_id=$1 AND person_id=$2', [org, id]); // texto do contrato contém dados pessoais
+      keys.push(...(await c.query('SELECT f.storage_key FROM ad_authorization_files f JOIN ad_authorizations a ON a.id=f.auth_id WHERE a.org_id=$1 AND a.person_id=$2', [org, id])).rows.map((r) => r.storage_key));
+      await c.query('DELETE FROM ad_authorizations WHERE org_id=$1 AND person_id=$2', [org, id]); // autorizações de publicidade e PDFs (dados pessoais)
       await c.query('DELETE FROM person_interactions WHERE person_id=$1', [id]);
       const leads = await c.query(`DELETE FROM portal_leads WHERE org_id=$1 AND (person_id=$2 OR (email IS NOT NULL AND email = ANY($3::text[])) OR (phone IS NOT NULL AND phone = ANY($4::text[])))`, [org, id, p.emails ?? [], p.phones ?? []]);
       await c.query(`DELETE FROM property_alerts WHERE org_id=$1 AND ((email IS NOT NULL AND email = ANY($2::text[])) OR (phone IS NOT NULL AND phone = ANY($3::text[])))`, [org, p.emails ?? [], p.phones ?? []]);

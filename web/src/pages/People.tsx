@@ -4,6 +4,7 @@ import { ApiError, del, get, patch, post, qs } from '../api';
 import { useSession } from '../session';
 import { FilesPanel } from './Files';
 import { ContractDocsPanel } from './ContractDocs';
+import { AdAuthPanel } from './AdAuth';
 import { Async, Empty, Field, Modal, MultiToggle, Pager, Spinner, StatusChip, useAsync, useConfirm, useToast } from '../ui';
 import { brl, dateTimeBR, L, maskCPFCNPJ, maskPhone } from '../format';
 
@@ -223,6 +224,7 @@ export function PersonDetail() {
               </Async>
             </section>
           )}
+          {can('docs.contracts') && <AdAuthPanel personId={p.id} />}
           {can('docs.contracts') && <ContractDocsPanel personId={p.id} />}
           {can('people.document') && <FilesPanel base={`/api/people/${id}`} canWrite={can('people.write')} />}
           <section className="card">

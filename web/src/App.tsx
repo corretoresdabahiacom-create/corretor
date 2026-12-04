@@ -15,6 +15,7 @@ import Reports from './pages/Reports';
 import Vitrine from './pages/Vitrine';
 import Portal from './pages/Portal';
 import Contracts from './pages/Contracts';
+import { AdAuthDetail, AdAuthList, AdAuthNew } from './pages/AdAuth';
 import Team from './pages/Team';
 import AppThemePage from './pages/AppTheme';
 import Account from './pages/Account';
@@ -79,6 +80,7 @@ function useNavItems() {
   const groups: [string, NavItem[]][] = [
     ['Principal', [{ to: '/', label: 'Início', icon: 'home', end: true }, { to: '/agenda', label: 'Agenda', icon: 'calendar' }, { to: '/negocios', label: 'Funil', icon: 'funnel', show: can('deals.read') }]],
     ['Cadastros', [{ to: '/imoveis', label: 'Imóveis', icon: 'building' }, { to: '/pessoas', label: 'Pessoas', icon: 'users' }, { to: '/contratos', label: 'Contratos', icon: 'file', show: can('contracts.read') }]],
+    ['Documentos', [{ to: '/documentos', label: 'Autorizações de publicidade', icon: 'file', end: true, show: can('docs.contracts') }, { to: '/documentos/nova', label: 'Nova autorização', icon: 'plus', show: can('docs.contracts') }, { to: '/documentos?f=pendentes', label: 'Pendentes de assinatura', icon: 'bell', show: can('docs.contracts') }, { to: '/documentos?f=assinadas', label: 'Assinadas', icon: 'eye', show: can('docs.contracts') }, { to: '/documentos?f=todas', label: 'Histórico de documentos', icon: 'refresh', show: can('docs.contracts') }]],
     ['Divulgação', [{ to: '/vitrine', label: 'Site e cartão', icon: 'store' }, { to: '/portal', label: 'Portal e contatos', icon: 'globe' }]],
     ['Gestão', [{ to: '/relatorios', label: 'Relatórios', icon: 'chart', show: can('reports.read') }, { to: '/equipe', label: 'Equipe', icon: 'gear', show: can('users.manage') }, { to: '/aparencia', label: 'Aparência do app', icon: 'brush', show: can('org.manage') }]],
     ['Conta', [{ to: '/conta', label: 'Minha conta', icon: 'user' }]],
@@ -114,6 +116,8 @@ function Shell() {
   const [more, setMore] = useState(false); const [search, setSearch] = useState(false);
   useEffect(() => { setMore(false); setSearch(false); window.scrollTo(0, 0); }, [loc.pathname]);
   const logout = async () => { await post('/api/auth/logout'); await refresh(); nav('/entrar'); };
+  // itens com filtro (?f=) só ficam ativos no próprio filtro; "/documentos" só sem filtro
+  const navCls = (i: NavItem) => ({ isActive }: { isActive: boolean }) => (i.to.includes('?') ? loc.pathname + loc.search === i.to : isActive && !(i.to === '/documentos' && loc.search.includes('f='))) ? 'active' : '';
   const current = all.filter((i) => (i.end ? loc.pathname === i.to : loc.pathname.startsWith(i.to))).pop();
   const inMore = current && !PRIMARY.includes(current.to);
   const initials = session!.user.name.split(' ').map((w: string) => w[0]).slice(0, 2).join('').toUpperCase();
@@ -121,7 +125,7 @@ function Shell() {
     <div className="app">
       <aside className="side" aria-label="Menu principal">
         <Link to="/" className="brand"><span className="brand-mark">IF</span>{session!.appName}</Link>
-        <nav>{groups.map(([g, items]) => items.length ? <div key={g} className="navgroup"><div className="navlabel">{g}</div>{items.map((i) => <NavLink key={i.to} to={i.to} end={i.end}><Icon name={i.icon} />{i.label}</NavLink>)}</div> : null)}</nav>
+        <nav>{groups.map(([g, items]) => items.length ? <div key={g} className="navgroup"><div className="navlabel">{g}</div>{items.map((i) => <NavLink key={i.to} to={i.to} end={i.end} className={navCls(i)}><Icon name={i.icon} />{i.label}</NavLink>)}</div> : null)}</nav>
         <div className="side-foot"><InstallItem /><div className="me"><span className="avatar">{initials}</span><span className="me-name">{session!.user.name}<small>{session!.org?.name ?? ''}</small></span></div><button className="navbtn" onClick={logout}><Icon name="logout" />Sair</button></div>
       </aside>
       <header className={`topbar ${search ? 'searching' : ''}`}>
@@ -144,6 +148,9 @@ function Shell() {
           <Route path="/vitrine" element={<Vitrine />} />
           <Route path="/portal" element={<Portal />} />
           <Route path="/contratos" element={<Contracts />} />
+          <Route path="/documentos" element={<AdAuthList />} />
+          <Route path="/documentos/nova" element={<AdAuthNew />} />
+          <Route path="/documentos/:id" element={<AdAuthDetail />} />
           <Route path="/relatorios" element={<Reports />} />
           <Route path="/equipe" element={<Team />} />
           <Route path="/aparencia" element={<AppThemePage />} />
@@ -160,7 +167,7 @@ function Shell() {
           <div className="sheet" role="dialog" aria-label="Mais opções">
             <div className="sheet-grip" />
             <div className="me"><span className="avatar">{initials}</span><span className="me-name">{session!.user.name}<small>{session!.org?.name ?? ''}</small></span></div>
-            <div className="sheet-grid">{all.filter((i) => !PRIMARY.includes(i.to)).map((i) => <NavLink key={i.to} to={i.to}><Icon name={i.icon} size={24} />{i.label}</NavLink>)}</div>
+            <div className="sheet-grid">{all.filter((i) => !PRIMARY.includes(i.to)).map((i) => <NavLink key={i.to} to={i.to} end={i.end} className={navCls(i)}><Icon name={i.icon} size={24} />{i.label}</NavLink>)}</div>
             <InstallItem onDone={() => setMore(false)} />
             <button className="navbtn" onClick={logout}><Icon name="logout" />Sair</button>
           </div>
