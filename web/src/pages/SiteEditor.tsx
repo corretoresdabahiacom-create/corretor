@@ -5,6 +5,7 @@ import { Icon } from '../icons';
 
 const SECTION_LABEL: Record<string, string> = { destaques: 'Destaques', imoveis: 'Imóveis com filtros', servicos: 'Serviços', sobre: 'Sobre nós', videos: 'Vídeos', galeria: 'Galeria de fotos', avaliacao: 'Avaliação de imóveis', mapa: 'Mapa dos imóveis', contato: 'Contato' };
 export const PRESETS: [string, string, string][] = [['Claro', '#f6f7f9', '#1f2937'], ['Branco', '#ffffff', '#111827'], ['Areia', '#f7f2ea', '#2b2118'], ['Verde-água', '#eef7f5', '#12302c'], ['Escuro', '#0f141a', '#eef2f6'], ['Azul-noite', '#0b1426', '#e8eefb']];
+const UFS = ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'];
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
 type Opt = [string, string, string];
@@ -59,11 +60,12 @@ function Editor({ data, reload }: { data: any; reload: () => void }) {
   const [s, setS] = useState<any>(data.site); const [saved, setSaved] = useState<string>(JSON.stringify(data.site));
   const [images, setImages] = useState<any[]>(data.images);
   const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [ver, setVer] = useState(0); const [device, setDevice] = useState<'phone' | 'desk'>('phone');
+  const [logo, setLogo] = useState<string | null>(data.has_logo ? data.logo_url : null); const logoRef = useRef<HTMLInputElement>(null);
   const [vidUrl, setVidUrl] = useState(''); const [vidTitle, setVidTitle] = useState('');
   const dirty = useMemo(() => JSON.stringify(s) !== saved, [s, saved]);
   useEffect(() => { const h = (e: BeforeUnloadEvent) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } }; window.addEventListener('beforeunload', h); return () => window.removeEventListener('beforeunload', h); }, [dirty]);
   const set = (block: string, k: string, v: any) => setS((x: any) => ({ ...x, [block]: { ...x[block], [k]: v } }));
-  const draftBody = (x: any) => ({ theme: x.theme, hero: x.hero, about: x.about, contact: x.contact, videos: x.videos.map((v: any) => ({ url: v.url ?? (v.provider === 'youtube' ? `https://youtu.be/${v.id}` : `https://vimeo.com/${v.id}`), title: v.title })), gallery: x.gallery, sections: x.sections, footer: x.footer });
+  const draftBody = (x: any) => ({ theme: x.theme, hero: x.hero, about: x.about, contact: x.contact, videos: x.videos.map((v: any) => ({ url: v.url ?? (v.provider === 'youtube' ? `https://youtu.be/${v.id}` : `https://vimeo.com/${v.id}`), title: v.title })), gallery: x.gallery, sections: x.sections, footer: x.footer, identity: x.identity });
   // Pré-visualização ao vivo: renderiza o rascunho no servidor (nada é salvo) e mostra no painel lateral.
   const [html, setHtml] = useState(''); const [pvErr, setPvErr] = useState('');
   useEffect(() => {
@@ -108,6 +110,21 @@ function Editor({ data, reload }: { data: any; reload: () => void }) {
   return (
     <div className="editor">
       <div>
+        <Acc icon="user" title="Identidade" hint="Logomarca, nome do site, corretor, CRECI e rodapé" open>
+          <div className="row">{logo ? <img src={`${logo}?t=${ver}`} alt="Logomarca" style={{ height: 56, background: '#fff', border: '1px solid var(--line)', borderRadius: 8, padding: 4 }} /> : <span className="small muted">Sem logomarca enviada (o site mostra o emblema padrão).</span>}
+            <button type="button" className="btn small" onClick={() => logoRef.current?.click()}>{logo ? 'Trocar logomarca' : 'Enviar logomarca'}</button>
+            {logo && <button type="button" className="btn small danger" onClick={async () => { try { await del('/api/brand/logo'); setLogo(null); setVer((v) => v + 1); } catch (e) { setErr(e instanceof ApiError ? e.message : 'Não foi possível remover.'); } }}>Remover</button>}
+            <input ref={logoRef} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; setErr(''); try { await upload('/api/brand/logo', f); setLogo(data.logo_url); setVer((v) => v + 1); toast('Logomarca atualizada'); } catch (er) { setErr(er instanceof ApiError ? er.message : 'Não foi possível enviar a logomarca.'); } }} /></div>
+          <Field label="Nome do site" hint="Em branco: nome da imobiliária."><input maxLength={60} value={s.identity.name} onChange={(e) => set('identity', 'name', e.target.value)} /></Field>
+          <Field label="Nome do corretor"><input maxLength={60} value={s.identity.broker} onChange={(e) => set('identity', 'broker', e.target.value)} placeholder="Ex.: Arnaldo Lima" /></Field>
+          <div className="grid g2">
+            <Field label="CRECI / Estado"><select value={s.identity.creci_uf} onChange={(e) => set('identity', 'creci_uf', e.target.value)}><option value="">—</option>{UFS.map((u) => <option key={u}>{u}</option>)}</select></Field>
+            <Field label="Número do CRECI"><input inputMode="numeric" maxLength={14} value={s.identity.creci_num} onChange={(e) => set('identity', 'creci_num', e.target.value)} placeholder="31.262" /></Field>
+          </div>
+          <Field label="Nome no rodapé" hint="Em branco: nome do site."><input maxLength={80} value={s.identity.footer_name} onChange={(e) => set('identity', 'footer_name', e.target.value)} /></Field>
+          <Field label="Endereço da imobiliária no rodapé"><input maxLength={200} value={s.identity.footer_address} onChange={(e) => set('identity', 'footer_address', e.target.value)} /></Field>
+        </Acc>
+
         <Acc icon="palette" title="Aparência" hint="Cores, letras, cantos e estilo do topo" open>
           <Field label="Modelo"><Options value={t.style ?? 'padrao'} onChange={(v) => set('theme', 'style', v)} options={[['padrao', 'Padrão', 'Estilo iOS com fotos na capa'], ['fluxo', 'Personalizado (Fluxo)', 'Fundo claro, emblema e nome em duas cores']]} /></Field>
           <Field label="Cores do fundo e do texto"><div className="swatches">{PRESETS.map(([n, bg, tx]) => <button key={n} type="button" className="swatch" title={n} aria-label={`Usar fundo ${n}`} style={{ background: `linear-gradient(135deg, ${bg} 50%, ${tx} 50%)` }} onClick={() => setS((x: any) => ({ ...x, theme: { ...x.theme, bg, text: tx } }))} />)}</div></Field>

@@ -2,7 +2,7 @@ import { mapPoint } from './geo.js';
 import { hoodMarket, type Market } from './extras.js';
 import { emblemPaths, splitWordmark } from './card.js';
 import { escXml as esc, logoNameOf, onColor, type Brand } from './brand.js';
-import { SECTION_LABEL, embedUrl, filterProps, hasFilters, hoodSlug, polyParam, priceFor, socialUrl, type Filters, type Site } from './site.js';
+import { brokerLine, SECTION_LABEL, embedUrl, filterProps, hasFilters, hoodSlug, polyParam, priceFor, socialUrl, type Filters, type Site } from './site.js';
 
 /** Site público da imobiliária (vitrine): renderizado no servidor, sem dependências externas, leve no celular. */
 export interface SiteCtx {
@@ -168,7 +168,7 @@ ${o.ld ? `<script type="application/ld+json">${JSON.stringify(o.ld).replace(/</g
 <style>${theme(c)}${CSS}${MAP_CSS}${SIM_CSS}${ENG_CSS}${IOS_CSS}${PRO_CSS}${c.site.theme.style === 'fluxo' ? FLUX_CSS : ''}</style></head><body class="r-${c.site.theme.radius} st-${c.site.theme.style === 'fluxo' ? 'fluxo' : 'padrao'}">${c.preview ? '<div class="pv">Pré-visualização — é assim que os visitantes veem o seu site.</div>' : ''}`;
 }
 
-const orgName = (c: SiteCtx) => c.org.public_name || c.org.name;
+const orgName = (c: SiteCtx) => c.site.identity.name || c.org.public_name || c.org.name;
 const whats = (c: SiteCtx) => c.site.contact.whatsapp || c.org.public_whatsapp || '';
 function header(c: SiteCtx, home: boolean) {
   const root = `/v/${encodeURIComponent(c.org.slug)}`; const on = new Set(c.site.sections.filter((s) => s.on).map((s) => s.id));
@@ -182,7 +182,7 @@ function footer(c: SiteCtx) {
   const badge = c.org.public_badge || c.org.plan === 'gratuito';
   const ig = socialUrl('instagram', c.site.contact.instagram), fb = socialUrl('facebook', c.site.contact.facebook);
   const wa = waLink(whats(c), `Olá! Vim pelo site da ${orgName(c)}.`);
-  return `<footer><div class="w"><div><b>${esc(orgName(c))}</b><br>${esc(c.site.footer || 'Valores e disponibilidade podem mudar sem aviso.')}</div><div>${[ig && `<a href="${esc(ig)}" rel="noopener">Instagram</a>`, fb && `<a href="${esc(fb)}" rel="noopener">Facebook</a>`].filter(Boolean).join(' · ')}${badge ? `<br>Site feito com <a href="${esc(c.base)}/cadastrar?ref=${esc(c.org.slug)}">ImobFlow</a>` : ''}</div></div></footer>
+  return `<footer><div class="w"><div><b>${esc(c.site.identity.footer_name || orgName(c))}</b>${brokerLine(c.site.identity) ? `<br>${esc(brokerLine(c.site.identity))}` : ''}${c.site.identity.footer_address ? `<br>${esc(c.site.identity.footer_address)}` : ''}<br>${esc(c.site.footer || 'Valores e disponibilidade podem mudar sem aviso.')}</div><div>${[ig && `<a href="${esc(ig)}" rel="noopener">Instagram</a>`, fb && `<a href="${esc(fb)}" rel="noopener">Facebook</a>`].filter(Boolean).join(' · ')}${badge ? `<br>Site feito com <a href="${esc(c.base)}/cadastrar?ref=${esc(c.org.slug)}">ImobFlow</a>` : ''}</div></div></footer>
 <div id="ebar" role="region" aria-label="Favoritos e comparação"></div>
 ${wa ? `<a class="fab" href="${esc(wa)}" rel="noopener" aria-label="Conversar no WhatsApp">${ic('wa')}</a>` : ''}`;
 }
@@ -344,10 +344,10 @@ export function renderHome(c: SiteCtx, rows: any[], f: Filters, appraisalToken: 
 <label>Tipo<select name="tipo"><option value="">Todos</option>${types.map((t) => `<option value="${esc(t)}">${esc(subLabel(t))}</option>`).join('')}</select></label><label>Cidade<select name="cidade"><option value="">Todas</option>${cities.map((t) => `<option>${esc(t)}</option>`).join('')}</select></label><button class="btn s" type="submit">Buscar imóveis</button></form>`;
   const heroCls = s.theme.hero === 'imagem' && covers.length ? '' : s.theme.hero === 'dividido' ? 'div' : 'cor';
   const flux = s.theme.style === 'fluxo';
-  const fxHero = flux ? `<section class="hero fxh"><div class="w"><div class="fxm">${c.hasLogo ? `<img class="fxl" src="/api/public/brand/${esc(c.org.slug)}/logo" alt="${esc(name)}">` : `${emblemSvg(150)}${hood ? `<h1>${esc(title)}</h1>` : `<p class="wmh">${wordmarkHtml(logoNameOf(c.brand, title))}</p><h1 class="fxn">${esc(title)}</h1>`}`}${c.hasLogo ? `<h1 class="${hood ? '' : 'sr'}">${esc(title)}</h1>` : ''}
+  const fxHero = flux ? `<section class="hero fxh"><div class="w"><div class="fxm">${c.hasLogo ? `<img class="fxl" src="/api/public/brand/${esc(c.org.slug)}/logo" alt="${esc(name)}">` : `${emblemSvg(150)}${hood ? `<h1>${esc(title)}</h1>` : `<p class="wmh">${wordmarkHtml(logoNameOf(c.brand, title))}</p><h1 class="fxn">${esc(brokerLine(c.site.identity) || title)}</h1>`}`}${c.hasLogo ? (!hood && brokerLine(c.site.identity) ? `<h1 class="fxn">${esc(brokerLine(c.site.identity))}</h1>` : `<h1 class="${hood ? '' : 'sr'}">${esc(title)}</h1>`) : ''}
 ${(hood ? sub : s.hero.subtitle || c.brand.tagline) ? `<p class="tg">${esc(hood ? sub : s.hero.subtitle || c.brand.tagline)}</p>` : ''}</div>${search}</div></section>` : '';
   const hero = flux ? fxHero : `<section class="hero ${heroCls}" style="--dur:${Math.max(1, covers.length) * 6}s">${covers.length > 1 ? `<style>@keyframes fade{0%{opacity:0}${(Math.min(8, 25 / covers.length)).toFixed(2)}%{opacity:1}${(100 / covers.length).toFixed(2)}%{opacity:1}${(100 / covers.length + Math.min(8, 25 / covers.length)).toFixed(2)}%{opacity:0}100%{opacity:0}}</style>` : ''}${heroCls === '' ? `<div class="sl">${covers.map((src, i) => `<img src="${esc(src)}" alt="" style="animation-delay:${i * 6}s"${i ? ' loading="lazy"' : ' fetchpriority="high"'}>`).join('')}</div>` : ''}
-<div class="w"><div><h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}${search}</div>${heroCls === 'div' && covers[0] ? `<div class="pic"><img src="${esc(covers[0])}" alt=""></div>` : ''}</div></section>`;
+<div class="w"><div><h1>${esc(title)}</h1>${!hood && brokerLine(c.site.identity) ? `<p><b>${esc(brokerLine(c.site.identity))}</b></p>` : ''}${sub ? `<p>${esc(sub)}</p>` : ''}${search}</div>${heroCls === 'div' && covers[0] ? `<div class="pic"><img src="${esc(covers[0])}" alt=""></div>` : ''}</div></section>`;
   const count = (fn: (r: any) => boolean) => rows.filter(fn).length;
   const cats = ([['fin=venda', 'Comprar', count((r) => r.purposes.includes('venda'))], ['fin=aluguel', 'Alugar', count((r) => r.purposes.includes('aluguel'))], ['zona=litoral', 'Litoral e temporada', count((r) => (r.location_tags ?? []).includes('litoral') || r.purposes.includes('temporada'))], ['zona=rural', 'Rural e arrendamento', count((r) => r.kind === 'rural')]] as const)
     .filter(([, , n]) => n > 0).map(([qs, l, n]) => `<a href="${root}?${qs}#imoveis" class="${(f.fin && qs === `fin=${f.fin}`) || (f.zona && qs === `zona=${f.zona}`) ? 'on' : ''}">${l}<small>${n} imóve${n === 1 ? 'l' : 'is'}</small></a>`).join('');

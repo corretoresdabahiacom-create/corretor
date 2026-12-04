@@ -127,7 +127,8 @@ export async function vitrineRoutes(app: FastifyInstance) {
   app.get('/api/site', { preHandler: requirePerm('org.manage') }, async (req) => {
     const o = await q1<any>('SELECT slug,site,brand FROM organizations WHERE id=$1', [req.user!.orgId]);
     const imgs = await q<any>('SELECT id,width,height,size_bytes,created_at FROM site_images WHERE org_id=$1 ORDER BY created_at DESC', [req.user!.orgId]);
-    return { site: siteOf(o.site, brandOf(o.brand).layout), images: imgs.map((i) => ({ ...i, url: `/api/public/site/${o.slug}/img/${i.id}?w=400` })), preview_url: `/v/${o.slug}?preview=1`, defaults: DEFAULT_SITE };
+    const hasLogo = !!(await q1(`SELECT 1 FROM org_assets WHERE org_id=$1 AND kind='logo'`, [req.user!.orgId]));
+    return { site: siteOf(o.site, brandOf(o.brand).layout), has_logo: hasLogo, logo_url: `/api/public/brand/${o.slug}/logo`, images: imgs.map((i) => ({ ...i, url: `/api/public/site/${o.slug}/img/${i.id}?w=400` })), preview_url: `/v/${o.slug}?preview=1`, defaults: DEFAULT_SITE };
   });
 
   // Junta um rascunho (parcial) ao site salvo. Imagens citadas precisam ser desta imobiliária.
@@ -139,7 +140,7 @@ export async function vitrineRoutes(app: FastifyInstance) {
       const ok = await q<any>('SELECT id FROM site_images WHERE org_id=$1 AND id = ANY($2::uuid[])', [orgId, ids]);
       if (ok.length !== new Set(ids).size) return null;
     }
-    const next = { ...cur, ...b, theme: { ...cur.theme, ...(b.theme ?? {}) }, hero: { ...cur.hero, ...(b.hero ?? {}) }, about: { ...cur.about, ...(b.about ?? {}) }, contact: { ...cur.contact, ...(b.contact ?? {}) } };
+    const next = { ...cur, ...b, theme: { ...cur.theme, ...(b.theme ?? {}) }, hero: { ...cur.hero, ...(b.hero ?? {}) }, about: { ...cur.about, ...(b.about ?? {}) }, contact: { ...cur.contact, ...(b.contact ?? {}) }, identity: { ...cur.identity, ...(b.identity ?? {}) } };
     if (b.sections) next.sections = siteOf({ sections: b.sections }).sections;
     return next;
   };

@@ -10,6 +10,11 @@ export const SECTION_LABEL: Record<SectionId, string> = {
 };
 
 export type Video = { provider: 'youtube' | 'vimeo'; id: string; title: string };
+export type Identity = { name: string; broker: string; creci_uf: string; creci_num: string; footer_name: string; footer_address: string };
+export const UFS = ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'] as const;
+export const DEFAULT_IDENTITY: Identity = { name: '', broker: '', creci_uf: '', creci_num: '', footer_name: '', footer_address: '' };
+/** "Arnaldo Lima - CRECI/BA 31.262" (partes em branco são omitidas). */
+export const brokerLine = (i: Identity) => { const cr = i.creci_num ? `CRECI${i.creci_uf ? '/' + i.creci_uf : ''} ${i.creci_num}` : ''; return [i.broker, cr].filter(Boolean).join(' - '); };
 export type Site = {
   theme: { bg: string; text: string; header: 'claro' | 'escuro' | 'cor'; font: 'moderna' | 'classica' | 'elegante'; radius: 'reto' | 'suave' | 'redondo'; hero: 'imagem' | 'cor' | 'dividido'; cards: 'grade' | 'lista'; style: 'padrao' | 'fluxo' };
   hero: { title: string; subtitle: string; images: string[] };
@@ -19,6 +24,7 @@ export type Site = {
   gallery: { id: string; caption: string }[];
   sections: { id: SectionId; on: boolean }[];
   footer: string;
+  identity: Identity;
 };
 
 export const DEFAULT_SITE: Site = {
@@ -29,6 +35,7 @@ export const DEFAULT_SITE: Site = {
   videos: [], gallery: [],
   sections: SECTION_IDS.map((id) => ({ id, on: true })),
   footer: '',
+  identity: DEFAULT_IDENTITY,
 };
 
 /** Mescla o que está salvo com o padrão; seções desconhecidas são descartadas e as que faltam entram no fim. */
@@ -43,6 +50,7 @@ export function siteOf(raw: any, legacyLayout?: string): Site {
     theme, sections,
     hero: { ...DEFAULT_SITE.hero, ...(r.hero ?? {}) }, about: { ...DEFAULT_SITE.about, ...(r.about ?? {}) }, contact: { ...DEFAULT_SITE.contact, ...(r.contact ?? {}) },
     videos: Array.isArray(r.videos) ? r.videos : [], gallery: Array.isArray(r.gallery) ? r.gallery : [], footer: typeof r.footer === 'string' ? r.footer : '',
+    identity: { ...DEFAULT_IDENTITY, ...(r.identity ?? {}) },
   };
 }
 
@@ -83,6 +91,7 @@ export const siteInput = z.object({
   gallery: z.array(z.object({ id: uuid, caption: txt(120).default('') })).max(30, 'No máximo 30 fotos na galeria.'),
   sections: z.array(z.object({ id: z.enum(SECTION_IDS), on: z.boolean() })).max(SECTION_IDS.length),
   footer: txt(300),
+  identity: z.object({ name: txt(60), broker: txt(60), creci_uf: z.enum(UFS).or(z.literal('')), creci_num: txt(14).regex(/^[0-9A-Za-z.\-\/]*$/, 'CRECI: use só números, ponto e hífen.'), footer_name: txt(80), footer_address: txt(200) }).partial(),
 }).partial();
 
 /** Instagram/Facebook: aceita @usuario ou link e sempre gera um link https para o domínio oficial. */
