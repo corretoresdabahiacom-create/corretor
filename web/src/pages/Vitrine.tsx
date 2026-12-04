@@ -11,7 +11,7 @@ function BrandForm({ data, reload }: { data: any; reload: () => void }) {
   const toast = useToast(); const file = useRef<HTMLInputElement>(null);
   const [b, setB] = useState({ ...data.brand }); const [svcs, setSvcs] = useState<string>((data.brand.services ?? []).join('\n')); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
   const set = (k: string, v: string) => setB((s: any) => ({ ...s, [k]: v }));
-  const save = async () => { setBusy(true); setErr(''); try { await patch('/api/brand', { primary: b.primary, secondary: b.secondary, tagline: b.tagline, title: b.title, intro: b.intro, layout: b.layout, card_layout: b.card_layout, services: svcs.split('\n').map((x: string) => x.trim()).filter(Boolean) }); toast('Marca salva'); reload(); } catch (e) { setErr(e instanceof ApiError ? e.message : 'Erro'); } finally { setBusy(false); } };
+  const save = async () => { setBusy(true); setErr(''); try { await patch('/api/brand', { primary: b.primary, secondary: b.secondary, tagline: b.tagline, title: b.title, logo_name: b.logo_name ?? '', intro: b.intro, layout: b.layout, card_layout: b.card_layout, services: svcs.split('\n').map((x: string) => x.trim()).filter(Boolean) }); toast('Marca salva'); reload(); } catch (e) { setErr(e instanceof ApiError ? e.message : 'Erro'); } finally { setBusy(false); } };
   const send = async (f?: File) => { if (!f) return; setErr(''); try { await upload('/api/brand/logo', f); toast('Logomarca atualizada'); reload(); } catch (e) { setErr(e instanceof ApiError ? e.message : 'Erro'); } if (file.current) file.current.value = ''; };
   return (
     <section className="card stack"><h2>Identidade da imobiliária</h2><p className="small muted">Logomarca, cores e serviços valem para o site, a página de cada imóvel e o cartão de visita.</p>
@@ -28,6 +28,7 @@ function BrandForm({ data, reload }: { data: any; reload: () => void }) {
         <Field label="Cor principal"><input type="color" value={b.primary} onChange={(e) => set('primary', e.target.value)} style={{ height: 44 }} /></Field>
         <Field label="Cor de destaque"><input type="color" value={b.secondary} onChange={(e) => set('secondary', e.target.value)} style={{ height: 44 }} /></Field>
       </div>
+      <Field label="Nome na logomarca" hint="Sem logomarca enviada, o cartão e o cabeçalho do site mostram o emblema (casa + infinito) com este nome em duas cores. Ex.: ImobFlow. Se vazio, usa o nome exibido no site."><input maxLength={30} value={b.logo_name ?? ''} onChange={(e) => set('logo_name', e.target.value)} placeholder="Ex.: ImobFlow" /></Field>
       <Field label="Nome exibido no site" hint="Se vazio, usa o nome da imobiliária."><input maxLength={80} value={b.title} onChange={(e) => set('title', e.target.value)} /></Field>
       <Field label="Slogan"><input maxLength={80} value={b.tagline} onChange={(e) => set('tagline', e.target.value)} placeholder="Ex.: Seu lar, nossa missão" /></Field>
       <Field label="Texto curto de apresentação" hint="Usado na prévia do link (WhatsApp, Google)."><textarea maxLength={400} value={b.intro} onChange={(e) => set('intro', e.target.value)} /></Field>

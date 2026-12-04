@@ -265,7 +265,7 @@ export async function vitrineRoutes(app: FastifyInstance) {
   app.patch('/api/brand', { preHandler: requirePerm('org.manage') }, async (req) => {
     const b = z.object({
       primary: z.string().regex(HEX, 'Cor inválida. Use o formato #RRGGBB.').optional(), secondary: z.string().regex(HEX, 'Cor inválida. Use o formato #RRGGBB.').optional(),
-      tagline: z.string().trim().max(80).optional(), title: z.string().trim().max(80).optional(), intro: z.string().trim().max(400).optional(),
+      tagline: z.string().trim().max(80).optional(), title: z.string().trim().max(80).optional(), logo_name: z.string().trim().max(30).optional(), intro: z.string().trim().max(400).optional(),
       services: z.array(z.string().trim().min(2).max(40)).min(1, 'Informe ao menos um serviço.').max(5, 'No máximo 5 serviços.').optional(), layout: z.enum(['grade', 'lista']).optional(), card_layout: z.enum(['classico', 'moderno', 'minimal', 'fluxo']).optional(),
       card: z.object({ bg: hexOrEmpty, fg: hexOrEmpty, accent: hexOrEmpty, headline_text: z.string().trim().max(40), sub_text: z.string().trim().max(60), services_title: z.string().trim().max(22), button_label: z.string().trim().max(18), contacts: z.array(z.string().trim().max(42)).max(4) }).partial().optional(),
     }).parse(req.body);

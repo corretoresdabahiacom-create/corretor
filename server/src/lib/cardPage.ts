@@ -1,5 +1,5 @@
-import { escXml as esc, onColor, type Brand } from './brand.js';
-import { GLYPH, initials, mix } from './card.js';
+import { escXml as esc, logoNameOf, onColor, type Brand } from './brand.js';
+import { GLYPH, initials, logoLockup, mix } from './card.js';
 
 export interface CardPageData {
   base: string; slug: string; userId: string; orgName: string; brand: Brand; hasLogo: boolean; hasPhoto: boolean;
@@ -45,7 +45,7 @@ export function renderCardPage(d: CardPageData): string {
 h1{margin:34px 0 6px;font-size:clamp(1.55rem,7.2vw,2.15rem);line-height:1.15;letter-spacing:.09em;text-transform:uppercase;text-align:center;font-weight:700;overflow-wrap:anywhere}
 .role{margin:0;color:var(--act);font-size:clamp(1rem,4.4vw,1.2rem);letter-spacing:.07em;text-transform:uppercase;text-align:center;font-weight:500}.cr{margin:6px 0 0;opacity:.75;font-size:.95rem}
 .cta{display:grid;gap:12px;width:100%;max-width:360px;margin:30px 0 0}.cta a{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:999px;font-weight:650;text-decoration:none}.p{background:var(--ac);color:var(--acf)}.o{border:1.5px solid var(--line);color:var(--fg)}
-footer{margin-top:auto;padding-top:34px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}footer img{height:56px;max-width:220px;object-fit:contain;background:#fff;border-radius:14px;padding:6px 10px}footer span{opacity:.75;font-size:.9rem}
+footer{margin-top:auto;padding-top:34px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}footer img{height:56px;max-width:220px;object-fit:contain;background:#fff;border-radius:14px;padding:6px 10px}footer span{opacity:.75;font-size:.9rem}footer .lgk{width:min(300px,80vw);height:auto}
 a:focus-visible{outline:3px solid var(--act);outline-offset:3px}
 @media print{.blob{display:none}body,.c{background:#fff!important;color:#111!important}.ic a{box-shadow:none;border:1px solid #999}.role{color:#111}}</style></head>
 <body><main class="c"><div class="blob" aria-hidden="true"></div>
@@ -53,7 +53,7 @@ a:focus-visible{outline:3px solid var(--act);outline-offset:3px}
 <nav class="ic" aria-label="Contatos e redes">${tiles.map((t) => `<a href="${esc(t.href)}" aria-label="${esc(t.label)}" title="${esc(t.label)}"${t.ext ? ' target="_blank" rel="noopener noreferrer nofollow"' : ''}>${icon(t.k)}</a>`).join('')}</nav>
 <h1>${esc(d.name)}</h1><p class="role">${esc(title)}</p>${d.creci ? `<p class="cr">CRECI ${esc(d.creci)}</p>` : ''}
 <div class="cta"><a class="p" href="${esc(pageUrl)}/contato.vcf" download>Salvar contato</a><a class="o" href="${esc(d.vitrineUrl)}">Ver imóveis</a></div>
-<footer>${d.hasLogo ? `<img src="${esc(logoUrl)}" alt="${esc(d.orgName)}">` : ''}${own && d.hasLogo ? '' : `<span>${esc(d.orgName)}</span>`}</footer></main></body></html>`;
+<footer>${d.hasLogo ? `<img src="${esc(logoUrl)}" alt="${esc(d.orgName)}">` : `<svg class="lgk" viewBox="0 0 420 112" role="img" aria-label="${esc(logoNameOf(d.brand, d.orgName))}"><rect width="420" height="112" rx="22" fill="#ffffff"/>${logoLockup(16, 14, 388, 84, d.brand.primary, d.brand.secondary, logoNameOf(d.brand, d.orgName), d.brand.tagline || '', '#1f2a33', 'cpl')}</svg>`}${own ? '' : `<span>${esc(d.orgName)}</span>`}</footer></main></body></html>`;
 }
 
 /** vCard 3.0 para "Salvar contato". */

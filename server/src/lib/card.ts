@@ -1,5 +1,5 @@
 import QRCode from 'qrcode';
-import { escXml, onColor, type Brand } from './brand.js';
+import { escXml, onColor, type Brand, logoNameOf } from './brand.js';
 
 export interface CardData { photo?: string | null; socials?: { kind: string; url: string }[]; orgName: string; brand: Brand; logo?: string | null; name: string; title?: string; phone?: string; whatsapp?: string; email?: string; creci?: string; url: string; services?: string[]; headline?: 'imobiliaria' | 'corretor' }
 const W = 1063, H = 591; // 90 x 50 mm a 300 dpi
@@ -101,14 +101,26 @@ export function splitWordmark(name: string): [string, string] {
   if (w.length > 1) return [w[0]!, ' ' + w.slice(1).join(' ')];
   const m = Math.ceil(t.length / 2); return [t.slice(0, m), t.slice(m)];
 }
+/** Logomarca desenhada na horizontal (emblema + nome em duas cores + slogan), para quando não há logomarca enviada.
+ *  Ocupa a caixa (x, y, maxW × h); o nome encolhe para caber. */
+export function logoLockup(x: number, y: number, maxW: number, h: number, P: string, S: string, name: string, tag: string, fg: string, id: string) {
+  const ew = h / 0.84, tx = x + ew + h * 0.16, room = maxW - (tx - x);
+  const [a, b] = splitWordmark(name || '•');
+  const fs = Math.min(h * 0.46, room / Math.max(4, (a + b).length * 0.7));
+  const t = tag.toUpperCase(), ts = Math.min(h * 0.15, room / Math.max(10, t.length * 0.62));
+  const ny = y + h / 2 + (t ? fs * 0.12 : fs * 0.36);
+  return `${emblemPaths(x + ew / 2, y + h / 2, ew, id, [P, S])}<text x="${tx.toFixed(1)}" y="${ny.toFixed(1)}" ${FONT} font-size="${fs.toFixed(1)}" font-weight="800" letter-spacing="${(fs * 0.04).toFixed(1)}"><tspan fill="${P}">${escXml(a)}</tspan><tspan fill="${S}">${escXml(b)}</tspan></text>${t ? `<text x="${tx.toFixed(1)}" y="${(ny + ts * 1.55).toFixed(1)}" ${FONT} font-size="${ts.toFixed(1)}" font-weight="700" letter-spacing="${(ts * 0.08).toFixed(1)}" fill="${fg}" fill-opacity=".85">${escXml(fit(t, 48))}</text>` : ''}`;
+}
 function fluxFront(d: CardData): string {
   const P = d.brand.primary, C = d.brand.card, S = C.accent || d.brand.secondary;
   const bg = C.bg || '#f6f6f3', fg = C.fg || '#1f2a33', soft = mix(fg, bg, 0.35);
   const corretor = (d.headline ?? 'imobiliaria') === 'corretor';
   const person = (d.name ?? '').trim(), org = (d.orgName ?? '').trim();
-  const big = (C.headline_text || (corretor ? person : org)).trim();
+  const mark = (C.headline_text || logoNameOf(d.brand, org)).trim();
   const tag = (C.sub_text || d.brand.tagline || (d.services ?? []).slice(0, 2).join(' • ')).toUpperCase();
-  const who = corretor ? [d.title || 'Corretor de imóveis', same(org, person) ? '' : org] : [same(person, org) ? '' : person, d.title || 'Corretor de imóveis'];
+  // a linha de baixo traz quem atende (como na logomarca: "Nome - Corretor de imóveis - zap …"); a imobiliária só entra se não estiver já na marca
+  const firm = same(org, mark) || same(org, person) ? '' : org;
+  const who = corretor ? [person, d.title || 'Corretor de imóveis', firm] : [person, d.title || 'Corretor de imóveis', firm];
   const zap = d.whatsapp || d.phone;
   const line1 = [...who.filter(Boolean), zap && `zap ${zap}`].filter(Boolean).join(' - ');
   const line2 = [d.whatsapp && d.phone && d.phone !== d.whatsapp ? `tel ${d.phone}` : '', d.email, d.creci && `CRECI ${d.creci}`].filter(Boolean).join('  ·  ');
@@ -122,7 +134,7 @@ function fluxFront(d: CardData): string {
   if (d.logo) {
     head = `<image href="${d.logo}" x="${cx - 260}" y="34" width="520" height="250" preserveAspectRatio="xMidYMid meet"/>`; y0 = 330;
   } else {
-    const [a, b] = splitWordmark(big || org);
+    const [a, b] = splitWordmark(mark || org);
     const fs = size(a + b, 86, 11);
     head = `${emblemPaths(cx, 158, 232, 'fx', [P, S])}<text x="${cx}" y="330" text-anchor="middle" ${FONT} font-size="${fs.toFixed(1)}" font-weight="800" letter-spacing="${(fs * 0.04).toFixed(1)}"><tspan fill="${P}">${escXml(a)}</tspan><tspan fill="${S}">${escXml(b)}</tspan></text>
     ${tag ? `<text x="${cx}" y="378" text-anchor="middle" ${FONT} font-size="${size(tag, 27, 36).toFixed(1)}" font-weight="700" letter-spacing="2.2" fill="${fg}">${escXml(fit(tag, 60))}</text>` : ''}`;
@@ -141,7 +153,7 @@ function fluxBack(d: CardData): string {
   const P = d.brand.primary, C = d.brand.card, S = C.accent || d.brand.secondary;
   const bg = C.bg || '#f6f6f3', fg = C.fg || '#1f2a33', soft = mix(fg, bg, 0.35);
   const shortUrl = d.url.replace(/^https?:\/\//, '').replace(/\?.*$/, '').replace(/\/$/, '');
-  const [wa, wb] = splitWordmark((C.headline_text || d.orgName).trim());
+  const [wa, wb] = splitWordmark((C.headline_text || logoNameOf(d.brand, d.orgName)).trim());
   const box = 290, x = 92, y = (H - box) / 2 - 6, tx = x + box + 96;
   const fs = size(wa + wb, 58, 12);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="fx" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${P}"/><stop offset="1" stop-color="${S}"/></linearGradient></defs>
@@ -206,9 +218,15 @@ function renderFront(layout: Brand['card_layout'], d: CardData): string {
   const L = 64, topY = 52;
   const lx = d.photo ? L + 120 : L;
   const photo = d.photo ? `<defs><clipPath id="phc"><circle cx="${L + 50}" cy="${topY + 50}" r="50"/></clipPath></defs><circle cx="${L + 50}" cy="${topY + 50}" r="55" fill="${S}"/><circle cx="${L + 50}" cy="${topY + 50}" r="50" fill="#ffffff"/><image href="${d.photo}" x="${L}" y="${topY}" width="100" height="100" preserveAspectRatio="xMidYMid slice" clip-path="url(#phc)"/>` : '';
+  // sem logomarca enviada: a logomarca desenhada (emblema casa + infinito, nome em duas cores e slogan); em fundo escuro vai num cartão branco
+  const drawn = () => {
+    const w = 560 - lx, h = 100, tag = d.brand.tagline || '';
+    const tile = dark ? `<rect x="${lx}" y="${topY - 6}" width="${w}" height="${h + 12}" rx="28" fill="#ffffff"/>` : '';
+    return tile + logoLockup(lx + (dark ? 18 : 0), topY + (dark ? 4 : 0), w - (dark ? 36 : 0), dark ? h - 8 : h, P, S, logoNameOf(d.brand, org), tag, dark ? '#1f2a33' : fg, 'lk');
+  };
   const mark = photo + (d.logo
     ? `<rect x="${lx}" y="${topY}" width="250" height="100" rx="28" fill="#ffffff" stroke="#000000" stroke-opacity="${dark ? 0 : 0.08}" stroke-width="2"/><image href="${d.logo}" x="${lx + 14}" y="${topY + 10}" width="222" height="80" preserveAspectRatio="xMidYMid meet"/>`
-    : d.photo ? '' : `<rect x="${L}" y="${topY}" width="100" height="100" rx="28" fill="url(#ac)"/><text x="${L + 50}" y="${topY + 65}" text-anchor="middle" ${FONT} font-size="${initials(big || org).length > 1 ? 44 : 52}" font-weight="800" fill="${onColor(S)}">${escXml(initials(big || org))}</text>`);
+    : drawn());
 
   const nameBlock = `<text x="${L}" y="248" ${FONT} font-size="${size(big, 64, 16)}" letter-spacing="-1" font-weight="800" fill="${fg}">${escXml(fit(big, 30))}</text>
     <text x="${L}" y="294" ${FONT} font-size="${size(sub, 29, 34)}" font-weight="600" fill="${dark ? fg : mix(fg, '#ffffff', 0.35)}" ${dark ? 'fill-opacity=".9"' : ''}>${escXml(fit(sub, 46))}</text>`;
