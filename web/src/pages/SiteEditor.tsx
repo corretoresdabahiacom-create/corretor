@@ -127,7 +127,7 @@ function Editor({ data, reload }: { data: any; reload: () => void }) {
         </Acc>
 
         <Acc icon="palette" title="Aparência" hint="Cores, letras, cantos e estilo do topo" open>
-          <Field label="Modelo"><Options value={t.style ?? 'padrao'} onChange={(v) => set('theme', 'style', v)} options={[['padrao', 'Padrão', 'Estilo iOS com fotos na capa'], ['fluxo', 'Personalizado (Fluxo)', 'Fundo claro, emblema e nome em duas cores']]} /></Field>
+          <Field label="Modelo"><Options value={t.style ?? 'padrao'} onChange={(v) => set('theme', 'style', v)} options={[['padrao', 'Padrão', 'Estilo iOS com fotos na capa'], ['fluxo', 'Personalizado (Fluxo)', 'Fundo claro, emblema e nome em duas cores'], ['premium', 'Premium', 'Escuro e sofisticado: foto viva, texto revelado, rolagem suave, percurso do imóvel e transições']]} /></Field>
           <Field label="Cores do fundo e do texto"><div className="swatches">{PRESETS.map(([n, bg, tx]) => <button key={n} type="button" className="swatch" title={n} aria-label={`Usar fundo ${n}`} style={{ background: `linear-gradient(135deg, ${bg} 50%, ${tx} 50%)` }} onClick={() => setS((x: any) => ({ ...x, theme: { ...x.theme, bg, text: tx } }))} />)}</div></Field>
           <div className="grid g2"><Color label="Fundo da página" value={t.bg} onChange={(v) => set('theme', 'bg', v)} /><Color label="Cor do texto" value={t.text} onChange={(v) => set('theme', 'text', v)} /></div>
           <p className="small muted">A cor principal e a de destaque (botões e selos) ficam em “Identidade”, junto com a logomarca.</p>

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { newApp, newOrg } from './helpers.js';
 import { renderCard } from '../src/lib/card.js';
 import { brandOf } from '../src/lib/brand.js';
+import { premTitle, premScrolly } from '../src/lib/sitePremium.js';
 
 let app: any;
 beforeAll(async () => { app = await newApp(); });
@@ -46,5 +47,32 @@ describe('Fase 29 — logomarca desenhada em todos os modelos', () => {
     expect(h).toContain('<b>Lima Imóveis Ltda</b>');
     expect(h).toContain('Rua A, 10 - Salvador/BA');
     expect(h).toContain('Lima Imóveis');
+  });
+  it('estilo Premium: tema escuro, título com máscara, efeitos e percurso do imóvel', async () => {
+    const { admin } = await newOrg(app, 'Prem');
+    expect((await admin.patch('/api/site', { theme: { style: 'premium' } })).status).toBe(200);
+    const slug = (await admin.get('/api/brand')).body.vitrine_url.split('/v/')[1].replace(/\?.*/, '');
+    const h = (await app.inject({ method: 'GET', url: `/v/${slug}`, headers: { 'user-agent': 'Mozilla/5.0' } })).body as string;
+    expect(h).toContain('st-premium');
+    expect(h).toContain('class="hero pv-hero');
+    expect(h).toContain('<h1 data-mask>Seu próximo lar, <em>escolhido a dedo.</em></h1>');
+    expect(h).toContain('@view-transition{navigation:auto}');
+    expect(h).toContain('prefers-reduced-motion');
+    expect(h).toContain("classList.add('pj')");
+    // estilo padrão não carrega nada do Premium
+    expect((await admin.patch('/api/site', { theme: { style: 'padrao' } })).status).toBe(200);
+    const p = (await app.inject({ method: 'GET', url: `/v/${slug}`, headers: { 'user-agent': 'Mozilla/5.0' } })).body as string;
+    expect(p).not.toContain('pv-hero'); expect(p).not.toContain('@view-transition');
+  });
+
+  it('premTitle e premScrolly', () => {
+    expect(premTitle('Casas com *luz própria.*')).toBe('Casas com <em>luz própria.</em>');
+    expect(premTitle('Imóveis à venda')).toBe('Imóveis à <em>venda</em>');
+    expect(premTitle('<b>x</b> y')).toBe('&lt;b&gt;x&lt;/b&gt; <em>y</em>');
+    const ph = (n: number) => Array.from({ length: n }, (_, i) => ({ src: `/f/${i}`, caption: i === 1 ? 'Cozinha gourmet' : undefined }));
+    const html = premScrolly({ title: 'Casa Ipê', place: 'Alto da Serra', summary: '4 quartos', photos: ph(4), plan: { src: '/p/1' }, features: ['Piscina', 'Deck'] });
+    expect(html).toContain('class="sty-stage"');
+    expect(html).toContain('01 · Visão geral'); expect(html).toContain('Cozinha gourmet'); expect(html).toContain('Planta baixa'); expect(html).toContain('Diferenciais');
+    expect(premScrolly({ title: 'x', place: '', summary: '', photos: ph(1), plan: null, features: [] })).toBe('');
   });
 });

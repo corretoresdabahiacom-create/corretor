@@ -16,7 +16,7 @@ export const DEFAULT_IDENTITY: Identity = { name: '', broker: '', creci_uf: '', 
 /** "Arnaldo Lima - CRECI/BA 31.262" (partes em branco são omitidas). */
 export const brokerLine = (i: Identity) => { const cr = i.creci_num ? `CRECI${i.creci_uf ? '/' + i.creci_uf : ''} ${i.creci_num}` : ''; return [i.broker, cr].filter(Boolean).join(' - '); };
 export type Site = {
-  theme: { bg: string; text: string; header: 'claro' | 'escuro' | 'cor'; font: 'moderna' | 'classica' | 'elegante'; radius: 'reto' | 'suave' | 'redondo'; hero: 'imagem' | 'cor' | 'dividido'; cards: 'grade' | 'lista'; style: 'padrao' | 'fluxo' };
+  theme: { bg: string; text: string; header: 'claro' | 'escuro' | 'cor'; font: 'moderna' | 'classica' | 'elegante'; radius: 'reto' | 'suave' | 'redondo'; hero: 'imagem' | 'cor' | 'dividido'; cards: 'grade' | 'lista'; style: 'padrao' | 'fluxo' | 'premium' };
   hero: { title: string; subtitle: string; images: string[] };
   about: { title: string; text: string; image: string };
   contact: { address: string; phone: string; email: string; whatsapp: string; instagram: string; facebook: string; hours: string };
@@ -83,7 +83,7 @@ const txt = (n: number) => z.string().trim().max(n);
 const uuid = z.string().uuid();
 /** Validação do PATCH /api/site (parcial: cada bloco enviado substitui o bloco salvo). */
 export const siteInput = z.object({
-  theme: z.object({ bg: hexOr, text: hexOr, header: z.enum(['claro', 'escuro', 'cor']), font: z.enum(['moderna', 'classica', 'elegante']), radius: z.enum(['reto', 'suave', 'redondo']), hero: z.enum(['imagem', 'cor', 'dividido']), cards: z.enum(['grade', 'lista']), style: z.enum(['padrao', 'fluxo']) }).partial(),
+  theme: z.object({ bg: hexOr, text: hexOr, header: z.enum(['claro', 'escuro', 'cor']), font: z.enum(['moderna', 'classica', 'elegante']), radius: z.enum(['reto', 'suave', 'redondo']), hero: z.enum(['imagem', 'cor', 'dividido']), cards: z.enum(['grade', 'lista']), style: z.enum(['padrao', 'fluxo', 'premium']) }).partial(),
   hero: z.object({ title: txt(80), subtitle: txt(160), images: z.array(uuid).max(6, 'No máximo 6 fotos de capa.') }).partial(),
   about: z.object({ title: txt(60), text: txt(2000), image: uuid.or(z.literal('')) }).partial(),
   contact: z.object({ address: txt(160), phone: txt(30), email: z.string().trim().max(120).email('E-mail inválido.').or(z.literal('')), whatsapp: txt(30), instagram: txt(60), facebook: txt(80), hours: txt(120) }).partial(),
