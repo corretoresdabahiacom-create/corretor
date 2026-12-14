@@ -8,6 +8,8 @@ export interface Session {
   permissions: string[];
   appName: string;
   theme?: AppTheme;
+  /** Aceite dos Termos de Uso e da Política de Privacidade (versão aceita e versão em vigor). */
+  terms?: { accepted_at: string | null; version: string | null; current: string };
 }
 /** Servidor no ar mas sem configuração/banco (503 do Worker): mostra o motivo em vez de uma tela de login que não funciona. */
 export interface Unavailable { error: string; problems: string[] }

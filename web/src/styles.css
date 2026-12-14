@@ -306,3 +306,16 @@ html[data-cards] .kpis .card { border-left: 4px solid var(--brand); }
 .contract-preview .ck span { display: inline-block; width: 15px; height: 15px; border: 1px solid #111; text-align: center; font: 700 11px/14px system-ui; margin-right: 6px; vertical-align: -2px; }
 .contract-preview .sg { margin-top: 26px; font-size: .9rem; }
 .contract-preview .sg hr { width: 260px; margin: 0 0 4px; border: 0; border-top: 1px solid #111; }
+
+/* Rodapé com os dados da empresa e páginas de Termos / Privacidade */
+.legal-foot { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--line); text-align: center; line-height: 1.6; }
+.legal-foot nav { margin-top: .2rem; }
+.auth .legal-foot { margin-top: 1.2rem; }
+.legal { width: 100%; max-width: 820px; margin: 0 auto; padding: 1.5rem max(16px, env(safe-area-inset-left)) 3rem; }
+.legal .card { padding: 1.4rem; line-height: 1.6; }
+.legal h1 { font-size: 1.6rem; }
+.legal h2 { font-size: 1.1rem; margin: 1rem 0 0; scroll-margin-top: 1rem; }
+.legal ul { margin: 0; padding-left: 1.2rem; display: grid; gap: .35rem; }
+.legal p { margin: 0; }
+.legal-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.legal-table th, .legal-table td { text-align: left; vertical-align: top; padding: .45rem .5rem; border-bottom: 1px solid var(--line); }

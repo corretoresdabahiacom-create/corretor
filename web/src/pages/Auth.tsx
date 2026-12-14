@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ApiError, get, post } from '../api';
 import { useSession } from '../session';
 import { Field, Spinner, useAsync } from '../ui';
+import { LegalFooter, TermsConsent } from './Legal';
 
 function useSubmit(fn: () => Promise<void>) {
   const [busy, setBusy] = useState(false);
@@ -18,7 +19,7 @@ function useSubmit(fn: () => Promise<void>) {
 const Box = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <div className="auth-wrap">
     <aside className="auth-hero" aria-hidden="true"><h2>Imóveis, clientes e negócios da sua imobiliária em um só lugar.</h2><ul><li>Urbanos, rurais e no litoral</li><li>Site próprio com vitrine e filtros</li><li>Funciona no celular e pode ser instalado</li></ul></aside>
-    <div className="auth"><div className="brand"><span className="brand-mark">IF</span>ImobFlow</div><div className="card stack"><h1 style={{ fontSize: '1.35rem', margin: 0 }}>{title}</h1>{children}</div></div>
+    <div className="auth"><div className="brand"><span className="brand-mark">IF</span>ImobFlow</div><div className="card stack"><h1 style={{ fontSize: '1.35rem', margin: 0 }}>{title}</h1>{children}</div><LegalFooter /></div>
   </div>
 );
 
@@ -44,8 +45,9 @@ export function Register() {
   const { refresh } = useSession();
   const nav = useNavigate();
   const [f, setF] = useState({ orgName: '', name: '', email: '', password: '' });
+  const [accept, setAccept] = useState(false);
   const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value });
-  const { busy, error, submit } = useSubmit(async () => { await post('/api/auth/register', { ...f, ref: new URLSearchParams(location.search).get('ref') || undefined }); await refresh(); nav('/'); });
+  const { busy, error, submit } = useSubmit(async () => { await post('/api/auth/register', { ...f, acceptTerms: accept, ref: new URLSearchParams(location.search).get('ref') || undefined }); await refresh(); nav('/'); });
   return (
     <Box title="Criar minha imobiliária">
       <form className="stack" onSubmit={submit}>
@@ -53,8 +55,9 @@ export function Register() {
         <Field label="Seu nome"><input required autoComplete="name" value={f.name} onChange={set('name')} /></Field>
         <Field label="E-mail"><input type="email" required autoComplete="username" value={f.email} onChange={set('email')} /></Field>
         <Field label="Senha" hint="Mínimo de 10 caracteres, com letras e números."><input type="password" required autoComplete="new-password" value={f.password} onChange={set('password')} /></Field>
+        <TermsConsent checked={accept} onChange={setAccept} />
         {error && <div className="alert err" role="alert">{error}</div>}
-        <button className="btn primary" disabled={busy}>{busy ? 'Criando…' : 'Criar conta gratuita'}</button>
+        <button className="btn primary" disabled={busy || !accept}>{busy ? 'Criando…' : 'Criar conta gratuita'}</button>
       </form>
       <Link className="small" to="/entrar">Já tenho conta</Link>
     </Box>
@@ -105,8 +108,8 @@ export function Reset() {
 export function AcceptInvite() {
   const { token } = useParams(); const nav = useNavigate(); const { refresh } = useSession();
   const inv = useAsync(() => get(`/api/invites/preview/${token}`), [token]);
-  const [name, setName] = useState(''); const [password, setPassword] = useState('');
-  const { busy, error, submit } = useSubmit(async () => { await post('/api/invites/accept', { token, name, password }); await refresh(); nav('/'); });
+  const [name, setName] = useState(''); const [password, setPassword] = useState(''); const [accept, setAccept] = useState(false);
+  const { busy, error, submit } = useSubmit(async () => { await post('/api/invites/accept', { token, name, password, acceptTerms: accept }); await refresh(); nav('/'); });
   if (inv.loading) return <Spinner />;
   if (inv.error) return <Box title="Convite"><div className="alert err">{inv.error.message}</div><Link to="/entrar">Ir para o login</Link></Box>;
   return (
@@ -115,8 +118,9 @@ export function AcceptInvite() {
       <form className="stack" onSubmit={submit}>
         <Field label="Seu nome"><input required value={name} onChange={(e) => setName(e.target.value)} /></Field>
         <Field label="Crie uma senha" hint="Mínimo de 10 caracteres, com letras e números."><input type="password" required autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
+        <TermsConsent checked={accept} onChange={setAccept} />
         {error && <div className="alert err" role="alert">{error}</div>}
-        <button className="btn primary" disabled={busy}>Aceitar convite</button>
+        <button className="btn primary" disabled={busy || !accept}>Aceitar convite</button>
       </form>
     </Box>
   );

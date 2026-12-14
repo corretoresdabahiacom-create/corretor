@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ApiError, post } from '../api';
 import { useToast } from '../ui';
 import { Field } from '../ui';
@@ -32,6 +32,15 @@ export default function Account() {
       <section className="card stack">
         <h2>Dados</h2>
         <div><b>{session!.user.name}</b><div className="small muted">{session!.user.email} · {L(session!.user.role)} · {session!.org?.name}</div></div>
+      </section>
+      <section className="card stack">
+        <h2>Termos e privacidade</h2>
+        <p className="small" style={{ margin: 0 }}>
+          {session!.terms?.accepted_at
+            ? <>Você aceitou os Termos de Uso e a Política de Privacidade em {new Date(session!.terms.accepted_at).toLocaleDateString('pt-BR')}{session!.terms.version !== session!.terms.current ? ' (há uma versão mais nova para aceitar no aviso do topo)' : ''}.</>
+            : <>Você ainda não registrou o aceite dos Termos de Uso e da Política de Privacidade. Use o aviso no topo da tela.</>}
+        </p>
+        <p className="small" style={{ margin: 0 }}><Link to="/termos">Termos de Uso</Link> · <Link to="/privacidade">Política de Privacidade</Link> · <Link to="/termos#cookies">Cookies</Link> · <Link to="/privacidade#coleta">Quais dados coletamos</Link></p>
       </section>
       <section className="card stack">
         <h2>Trocar senha</h2>

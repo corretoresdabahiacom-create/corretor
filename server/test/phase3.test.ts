@@ -144,11 +144,11 @@ describe('Fase 3 — plano gratuito e indicação', () => {
   it('indicação via ?ref conta imobiliárias indicadas e página mostra o selo', async () => {
     const { admin } = await newOrg(app, 'Indicadora');
     const slug = (await admin.get('/api/org/plan')).body.referral_link.split('ref=')[1];
-    const r = await app.inject({ method: 'POST', url: '/api/auth/register', payload: { orgName: 'Indicada ' + uniq(), name: 'Novo Dono', email: `n${uniq()}@t.dev`, password: 'senhaSegura123', ref: slug }, headers: { 'content-type': 'application/json' } });
+    const r = await app.inject({ method: 'POST', url: '/api/auth/register', payload: { orgName: 'Indicada ' + uniq(), name: 'Novo Dono', email: `n${uniq()}@t.dev`, password: 'senhaSegura123', ref: slug, acceptTerms: true }, headers: { 'content-type': 'application/json' } });
     expect(r.statusCode).toBe(201);
     expect((await admin.get('/api/growth')).body.referred_agencies).toBe(1);
     // ref desconhecido não quebra o cadastro
-    const r2 = await app.inject({ method: 'POST', url: '/api/auth/register', payload: { orgName: 'Outra ' + uniq(), name: 'X Y', email: `m${uniq()}@t.dev`, password: 'senhaSegura123', ref: 'nao-existe' }, headers: { 'content-type': 'application/json' } });
+    const r2 = await app.inject({ method: 'POST', url: '/api/auth/register', payload: { orgName: 'Outra ' + uniq(), name: 'X Y', email: `m${uniq()}@t.dev`, password: 'senhaSegura123', ref: 'nao-existe', acceptTerms: true }, headers: { 'content-type': 'application/json' } });
     expect(r2.statusCode).toBe(201);
     await q('UPDATE organizations SET plan=$2 WHERE slug=$1', [slug, 'gratuito']);
     const p = (await mkProp(admin)).body;
