@@ -37,7 +37,7 @@ export async function newApp() {
 export async function newOrg(app: FastifyInstance, label = 'Imob', plan: string = 'ilimitado') {
   const c = new Client(app);
   const email = `admin-${uniq()}@teste.dev`;
-  const r = await c.post('/api/auth/register', { orgName: `${label} ${uniq()}`, name: `Admin ${label}`, email, password: 'senhaSegura123' });
+  const r = await c.post('/api/auth/register', { orgName: `${label} ${uniq()}`, name: `Admin ${label}`, email, password: 'senhaSegura123', acceptTerms: true });
   if (r.status !== 201) throw new Error('register falhou: ' + JSON.stringify(r.body));
   if (plan !== 'gratuito') await q('UPDATE organizations SET plan=$2 WHERE id=(SELECT org_id FROM users WHERE email=$1)', [email, plan]);
   return { admin: c, email };
@@ -49,7 +49,7 @@ export async function addUser(app: FastifyInstance, admin: Client, role: 'gestor
   const inv = await admin.post('/api/invites', { email, role });
   const token = inv.body.link.split('/convite/')[1];
   const c = new Client(app);
-  const r = await c.post('/api/invites/accept', { token, name: `User ${role}`, password: 'senhaSegura123' });
+  const r = await c.post('/api/invites/accept', { token, name: `User ${role}`, password: 'senhaSegura123', acceptTerms: true });
   if (r.status !== 201) throw new Error('accept falhou: ' + JSON.stringify(r.body));
   return c;
 }

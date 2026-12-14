@@ -43,7 +43,7 @@ describe('Fase 8 — excluir conta', () => {
     const email = `corr-${uniq()}@teste.dev`;
     const inv = await A.admin.post('/api/invites', { email, role: 'corretor' });
     const c = new Client(app);
-    await c.post('/api/invites/accept', { token: inv.body.link.split('/convite/')[1], name: 'Corretor Z', password: PASS });
+    await c.post('/api/invites/accept', { token: inv.body.link.split('/convite/')[1], name: 'Corretor Z', password: PASS, acceptTerms: true });
     await c.post('/api/auth/login', { email, password: PASS });
     await c.post('/api/people', { kind: 'fisica', name: 'Cadastro do corretor' }); // referencia o usuário (created_by)
     expect((await c.post('/api/auth/account/delete', { password: PASS, confirm: 'EXCLUIR' })).status).toBe(200);

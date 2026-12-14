@@ -19,6 +19,7 @@ import { AdAuthDetail, AdAuthList, AdAuthNew } from './pages/AdAuth';
 import Team from './pages/Team';
 import AppThemePage from './pages/AppTheme';
 import Account from './pages/Account';
+import { LegalFooter, PrivacyPage, TermsPage, TermsUpdateBanner } from './pages/Legal';
 
 function GlobalSearch() {
   const [term, setTerm] = useState('');
@@ -134,7 +135,7 @@ function Shell() {
         <button className="iconbtn mobile-only" aria-label={search ? 'Fechar busca' : 'Buscar'} onClick={() => setSearch(!search)}><Icon name={search ? 'x' : 'search'} /></button>
         <Reminders />
       </header>
-      <OfflineBanner /><UpdateBanner />
+      <OfflineBanner /><UpdateBanner /><TermsUpdateBanner />
       <main className="page" id="conteudo">
         <Routes>
           <Route path="/" element={<Dashboard />} />
@@ -157,6 +158,7 @@ function Shell() {
           <Route path="/conta" element={<Account />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
+        <LegalFooter />
       </main>
       <nav className="tabbar" aria-label="Atalhos">
         {all.filter((i) => PRIMARY.includes(i.to)).map((i) => <NavLink key={i.to} to={i.to} end={i.end}><Icon name={i.icon} size={22} /><span>{i.label}</span></NavLink>)}
@@ -179,6 +181,10 @@ function Shell() {
 
 export default function App() {
   const { session, loading, offline, unavailable, refresh } = useSession();
+  const loc = useLocation();
+  // Termos e Privacidade são públicos: abrem mesmo sem login, sem internet para a API ou com o servidor em manutenção.
+  if (loc.pathname === '/termos') return <TermsPage />;
+  if (loc.pathname === '/privacidade') return <PrivacyPage />;
   if (loading) return <Spinner />;
   if (unavailable && !session) return (
     <div className="auth"><div className="brand"><span className="brand-mark">IF</span>ImobFlow</div><div className="card stack" role="alert"><h1 style={{ fontSize: '1.3rem', margin: 0 }}>O sistema ainda não está pronto</h1>

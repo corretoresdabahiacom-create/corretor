@@ -108,7 +108,7 @@ ${d.purposes.includes('temporada') ? `<div class="card" id="av"><h2 style="margi
 ${wa ? `<a class="btn" href="${esc(wa)}" rel="noopener">Falar no WhatsApp</a>` : ''}
 <form id="f" novalidate><label>Seu nome<input name="name" required maxlength="120" autocomplete="name"></label><label>Telefone com DDD<input name="phone" inputmode="tel" autocomplete="tel"></label><label>E-mail<input name="email" type="email" autocomplete="email"></label><label>Mensagem (opcional)<textarea name="message" rows="3" maxlength="1000"></textarea></label>
 <div class="hp" aria-hidden="true"><label>Site<input name="website" tabindex="-1" autocomplete="off"></label></div>
-<label style="display:flex;gap:.5rem;align-items:flex-start"><input type="checkbox" name="consent" style="width:auto;margin-top:.3rem"> <span>${esc(CONSENT_TEXT)}</span></label>
+<label style="display:flex;gap:.5rem;align-items:flex-start"><input type="checkbox" name="consent" style="width:auto;margin-top:.3rem"> <span>${esc(CONSENT_TEXT)}</span></label><p class="small">Seus dados vão só para ${esc(d.agency.name)}, para responder a este contato. <a href="${esc(base)}/privacidade#visitantes" rel="noopener">Como tratamos seus dados</a>.</p>
 ${config.turnstileSiteKey ? `<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script><div class="cf-turnstile" data-sitekey="${esc(config.turnstileSiteKey)}"></div>` : ''}<button type="submit">Enviar</button><p id="m" role="status"></p></form></div>
 ${d.agency.badge ? `<footer>Feito com <a href="${esc(base)}/cadastrar?ref=${esc(d.agency.slug)}">ImobFlow</a> — organize seus imóveis e clientes grátis</footer>` : ''}
 </main><script>

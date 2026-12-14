@@ -11,6 +11,7 @@ import {
 import { config } from '../lib/config.js';
 import { ROLE_PERMISSIONS } from '../lib/permissions.js';
 import { storage } from '../lib/storage.js';
+import { TERMS_REQUIRED_MESSAGE, TERMS_VERSION } from '../lib/legal.js';
 
 export const DEFAULT_STAGES = [
   ['novo_contato', 'Novo contato', 'aberta'],
@@ -31,6 +32,8 @@ const slugify = (s: string) =>
   s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 const emailSchema = z.string().trim().toLowerCase().email('Informe um e-mail válido.');
+// Aceite obrigatório dos Termos de Uso e da Política de Privacidade (checkbox no cadastro e no convite).
+const acceptSchema = z.literal(true, { message: TERMS_REQUIRED_MESSAGE });
 const passSchema = z.string().superRefine((p, ctx) => {
   const m = passwordProblem(p);
   if (m) ctx.addIssue({ code: 'custom', message: m });
@@ -40,7 +43,7 @@ export async function authRoutes(app: FastifyInstance) {
   // Criar imobiliária + administrador
   app.post('/api/auth/register', rl(10, '1 hour'), async (req, reply) => {
     const body = z
-      .object({ orgName: z.string().trim().min(2, 'Informe o nome da imobiliária.'), name: z.string().trim().min(2), email: emailSchema, password: passSchema, ref: z.string().max(80).optional() })
+      .object({ orgName: z.string().trim().min(2, 'Informe o nome da imobiliária.'), name: z.string().trim().min(2), email: emailSchema, password: passSchema, ref: z.string().max(80).optional(), acceptTerms: acceptSchema })
       .parse(req.body);
     if (await q1('SELECT 1 FROM users WHERE email=$1', [body.email])) {
       return reply.code(409).send({ error: 'Este e-mail já está cadastrado.' });
@@ -51,8 +54,8 @@ export async function authRoutes(app: FastifyInstance) {
       if (exists.rowCount) slug += '-' + Math.random().toString(36).slice(2, 6);
       const org = (await c.query('INSERT INTO organizations(name,slug,referred_by_org) VALUES ($1,$2,(SELECT id FROM organizations WHERE slug=$3)) RETURNING id', [body.orgName, slug, body.ref ?? null])).rows[0];
       const user = (
-        await c.query('INSERT INTO users(org_id,email,name,password_hash,role) VALUES ($1,$2,$3,$4,$5) RETURNING id', [
-          org.id, body.email, body.name, await hashPassword(body.password), 'admin',
+        await c.query('INSERT INTO users(org_id,email,name,password_hash,role,terms_accepted_at,terms_version) VALUES ($1,$2,$3,$4,$5,now(),$6) RETURNING id', [
+          org.id, body.email, body.name, await hashPassword(body.password), 'admin', TERMS_VERSION,
         ])
       ).rows[0];
       for (let i = 0; i < DEFAULT_STAGES.length; i++) {
@@ -94,7 +97,17 @@ export async function authRoutes(app: FastifyInstance) {
   app.get('/api/auth/me', { preHandler: requireAuth }, async (req) => {
     const o = await q1<any>('SELECT id,name,slug,plan,settings,app_theme,site,brand FROM organizations WHERE id=$1', [req.user!.orgId]);
     const { app_theme, site, brand, ...org } = o;
-    return { user: req.user, org, permissions: ROLE_PERMISSIONS[req.user!.role], appName: config.appName, theme: effectiveTheme(o) };
+    const t = await q1<any>('SELECT terms_accepted_at, terms_version FROM users WHERE id=$1', [req.user!.id]);
+    const terms = { accepted_at: t?.terms_accepted_at ?? null, version: t?.terms_version ?? null, current: TERMS_VERSION };
+    return { user: req.user, org, permissions: ROLE_PERMISSIONS[req.user!.role], appName: config.appName, theme: effectiveTheme(o), terms };
+  });
+
+  // Aceite (ou novo aceite) dos Termos e da Política pela própria pessoa logada — contas criadas antes do checkbox ou após mudança de versão.
+  app.post('/api/auth/accept-terms', { preHandler: requireAuth, ...rl(20, '15 minutes') }, async (req) => {
+    z.object({ acceptTerms: acceptSchema }).parse(req.body);
+    await q('UPDATE users SET terms_accepted_at=now(), terms_version=$2 WHERE id=$1', [req.user!.id, TERMS_VERSION]);
+    await audit(req, 'auth.terms.accept', 'user', req.user!.id, { version: TERMS_VERSION });
+    return { ok: true, version: TERMS_VERSION };
   });
 
   // Recuperação de senha. Sem serviço de e-mail integrado, o link só é devolvido em modo desenvolvimento.
@@ -229,7 +242,7 @@ export async function authRoutes(app: FastifyInstance) {
   });
 
   app.post('/api/invites/accept', rl(10, '1 hour'), async (req, reply) => {
-    const body = z.object({ token: z.string().min(10), name: z.string().trim().min(2), password: passSchema }).parse(req.body);
+    const body = z.object({ token: z.string().min(10), name: z.string().trim().min(2), password: passSchema, acceptTerms: acceptSchema }).parse(req.body);
     const inv = await q1(
       `SELECT id, org_id, email, role FROM invites WHERE token_hash=$1 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at>now()`,
       [hashToken(body.token)],
@@ -238,8 +251,8 @@ export async function authRoutes(app: FastifyInstance) {
     if (await q1('SELECT 1 FROM users WHERE email=$1', [inv.email])) return reply.code(409).send({ error: 'Este e-mail já tem conta.' });
     const user = await tx(async (c) => {
       const u = (
-        await c.query('INSERT INTO users(org_id,email,name,password_hash,role) VALUES ($1,$2,$3,$4,$5) RETURNING id', [
-          inv.org_id, inv.email, body.name, await hashPassword(body.password), inv.role,
+        await c.query('INSERT INTO users(org_id,email,name,password_hash,role,terms_accepted_at,terms_version) VALUES ($1,$2,$3,$4,$5,now(),$6) RETURNING id', [
+          inv.org_id, inv.email, body.name, await hashPassword(body.password), inv.role, TERMS_VERSION,
         ])
       ).rows[0];
       await c.query('UPDATE invites SET accepted_at=now() WHERE id=$1', [inv.id]);

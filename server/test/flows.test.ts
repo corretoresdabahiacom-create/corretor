@@ -52,8 +52,8 @@ describe('1) organização e administrador / autenticação', () => {
     const c = new Client(app);
     const e = `x-${uniq()}@t.dev`;
     expect((await c.post('/api/auth/register', { orgName: 'Fraca', name: 'A B', email: e, password: 'curta' })).status).toBe(400);
-    expect((await c.post('/api/auth/register', { orgName: 'Ok', name: 'A B', email: e, password: 'senhaSegura123' })).status).toBe(201);
-    expect((await new Client(app).post('/api/auth/register', { orgName: 'Ok2', name: 'A B', email: e, password: 'senhaSegura123' })).status).toBe(409);
+    expect((await c.post('/api/auth/register', { orgName: 'Ok', name: 'A B', email: e, password: 'senhaSegura123', acceptTerms: true })).status).toBe(201);
+    expect((await new Client(app).post('/api/auth/register', { orgName: 'Ok2', name: 'A B', email: e, password: 'senhaSegura123', acceptTerms: true })).status).toBe(409);
   });
   it('recuperação de senha encerra sessões antigas', async () => {
     const { admin, email } = await newOrg(app);
@@ -72,7 +72,7 @@ describe('1) organização e administrador / autenticação', () => {
     expect((await new Client(app).get(`/api/invites/preview/${token}`)).status).toBe(200);
     await admin.del(`/api/invites/${inv.body.id}`);
     expect((await new Client(app).get(`/api/invites/preview/${token}`)).status).toBe(404);
-    expect((await new Client(app).post('/api/invites/accept', { token, name: 'Fulano', password: 'senhaSegura123' })).status).toBe(400);
+    expect((await new Client(app).post('/api/invites/accept', { token, name: 'Fulano', password: 'senhaSegura123', acceptTerms: true })).status).toBe(400);
   });
 });
 

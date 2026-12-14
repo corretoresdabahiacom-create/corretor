@@ -53,3 +53,11 @@ A vitrine coleta nome, telefone/e-mail e critérios de busca em `property_alerts
 
 ## Foto e redes sociais no cartão digital
 A foto e os links de redes sociais do corretor ficam em uma página **pública** (`/c/...`), por escolha dele ao enviá-los. Para remover, use "Remover" na foto e apague os campos das redes no editor do cartão; ao desativar o usuário a página deixa de ser exibida.
+
+## Termos de Uso, Política de Privacidade e aceite (rascunho para revisão jurídica)
+- Páginas públicas `/termos` (com a seção **Cookies**, `#cookies`) e `/privacidade` (com `#coleta` e `#visitantes`), em `web/src/pages/Legal.tsx`. Abrem sem login.
+- **Dados da empresa** (razão social, CNPJ, endereço, contato, encarregado, foro) ficam só em `web/src/legal.ts`, como marcadores `[…]` até serem preenchidos. Aparecem no rodapé das telas de entrada, do app e das páginas legais.
+- **Aceite obrigatório**: o cadastro (`/cadastrar`) e o convite exigem marcar "Li e aceito"; a API recusa sem `acceptTerms: true` e grava `users.terms_accepted_at` e `users.terms_version` (migração 024).
+- **Contas antigas ou versão nova**: o app mostra um aviso com "Li e aceito" (`POST /api/auth/accept-terms`, registrado na auditoria). Ao mudar os textos, atualize `versao` em `web/src/legal.ts` e `TERMS_VERSION` em `server/src/lib/legal.ts` (um teste confere que são iguais).
+- **Cookies**: só essenciais (sessão `imobflow_sid`, preferências no armazenamento local, cache do app instalado e, se ligado, Turnstile). Sem analytics nem pixel, por isso não há banner de consentimento; se algum rastreador for adicionado, ele precisa de consentimento prévio.
+- Sites dos corretores (`/v/…`) e a página do imóvel (`/p/…`) têm link "Privacidade" para `/privacidade#visitantes`.
