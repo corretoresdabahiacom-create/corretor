@@ -39,6 +39,15 @@ const passSchema = z.string().superRefine((p, ctx) => {
   if (m) ctx.addIssue({ code: 'custom', message: m });
 });
 
+// Avisa o titular por e-mail quando a senha muda (se não foi ele, precisa agir rápido). Falha de envio nunca derruba a operação.
+async function notifyPasswordChanged(userId: string, how: string) {
+  try {
+    const u = await q1<{ email: string }>('SELECT email FROM users WHERE id=$1', [userId]);
+    if (!u) return;
+    await sendMail({ to: u.email, subject: 'Sua senha foi alterada', text: `Sua senha do ${config.appName ?? 'ImobFlow'} foi ${how} em ${new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}.\n\nSe foi você, não precisa fazer nada.\nSe NÃO foi você, redefina a senha agora em ${config.publicOrigin}/esqueci-senha e avise o administrador da sua imobiliária.` });
+  } catch { /* melhor esforço */ }
+}
+
 export async function authRoutes(app: FastifyInstance) {
   // Criar imobiliária + administrador
   app.post('/api/auth/register', rl(10, '1 hour'), async (req, reply) => {
@@ -124,7 +133,7 @@ export async function authRoutes(app: FastifyInstance) {
     return out;
   });
 
-  app.post('/api/auth/reset', async (req, reply) => {
+  app.post('/api/auth/reset', rl(10, '15 minutes'), async (req, reply) => {
     const body = z.object({ token: z.string().min(10), password: passSchema }).parse(req.body);
     const r = await q1('SELECT user_id FROM password_resets WHERE token_hash=$1 AND used_at IS NULL AND expires_at>now()', [hashToken(body.token)]);
     if (!r) return reply.code(400).send({ error: 'Link inválido ou expirado.' });
@@ -133,6 +142,7 @@ export async function authRoutes(app: FastifyInstance) {
       await c.query('UPDATE password_resets SET used_at=now() WHERE token_hash=$1', [hashToken(body.token)]);
       await c.query('DELETE FROM sessions WHERE user_id=$1', [r.user_id]); // encerra sessões antigas
     });
+    await notifyPasswordChanged(r.user_id, 'redefinida pelo link de recuperação');
     return { ok: true };
   });
 
@@ -148,6 +158,7 @@ export async function authRoutes(app: FastifyInstance) {
     await q('UPDATE users SET password_hash=$2 WHERE id=$1', [me.id, await hashPassword(body.password)]);
     await q('DELETE FROM sessions WHERE user_id=$1 AND token_hash<>$2', [me.id, hashToken(req.cookies[COOKIE] ?? '')]);
     await audit(req, 'auth.password.change', 'user', me.id);
+    await notifyPasswordChanged(me.id, 'alterada na sua conta');
     return { ok: true };
   });
 

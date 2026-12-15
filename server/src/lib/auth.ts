@@ -62,9 +62,23 @@ export const needsRehash = (hash: string) => !hash.startsWith('pbkdf2$') || Numb
 const DUMMY_HASH = `pbkdf2$sha512$${PBKDF2_ITER}$${Buffer.alloc(16).toString('base64')}$${Buffer.alloc(64).toString('base64')}`;
 export const burnPasswordCheck = (p: string) => verifyPassword(DUMMY_HASH, p);
 
-export function passwordProblem(p: string): string | null {
+// Senhas muito comuns (lista curta, só as mais usadas no Brasil e no mundo que já passariam pela regra de tamanho/letras/números).
+const COMMON_PASSWORDS = new Set([
+  '1234567890', '12345678910', '123456789a', 'abc1234567', 'abcd123456', 'abcd1234', 'senha12345', 'senha123456', 'senha@123', 'senha1234',
+  'password123', 'password1234', 'password12', 'passw0rd123', 'qwerty1234', 'qwerty12345', 'qwertyuiop1', 'q1w2e3r4t5', 'q1w2e3r4t5y6',
+  'brasil12345', 'brasil2020', 'brasil2024', 'brasil2025', 'brasil2026', 'mudar12345', 'mudar@123', 'admin12345', 'admin@12345', 'imobflow123',
+  'imobiliaria1', 'corretor123', 'corretor1234', 'iloveyou123', 'welcome123', 'letmein123', 'flamengo123', 'corinthians1', 'palmeiras1',
+]);
+const norm = (p: string) => p.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+export function passwordProblem(p: string, context: string[] = []): string | null {
   if (p.length < 10) return 'A senha precisa ter pelo menos 10 caracteres.';
+  if (p.length > 200) return 'A senha é longa demais (máximo 200 caracteres).';
   if (!/[a-zA-Z]/.test(p) || !/\d/.test(p)) return 'Use letras e números na senha.';
+  const n = norm(p);
+  if (COMMON_PASSWORDS.has(p.toLowerCase()) || COMMON_PASSWORDS.has(n) || /^(.)\1+$/.test(n) || /^(0123456789|1234567890|abcdefghij)/.test(n))
+    return 'Essa senha é muito comum. Escolha uma senha menos previsível.';
+  for (const c of context) { const k = norm(c); if (k.length >= 4 && n.includes(k)) return 'A senha não deve conter seu nome ou e-mail.'; }
   return null;
 }
 
