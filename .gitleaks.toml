@@ -1,0 +1,7 @@
+# Achados na primeira varredura: todos "generic-api-key" em arquivos de teste (senhas fictícias de teste).
+# Segredos reais continuam sendo detectados em qualquer outro caminho.
+[extend]
+useDefault = true
+[allowlist]
+description = "senhas fictícias dos testes automatizados"
+paths = ['''server/test/.*''']
