@@ -25,6 +25,7 @@ import m21 from './migrations/021_proposals_tour_nearby.sql';
 import m22 from './migrations/022_visit_hours_card_style.sql';
 import m23 from './migrations/023_ad_authorizations.sql';
 import m24 from './migrations/024_terms_acceptance.sql';
+import m25 from './migrations/025_security_hardening.sql';
 
 export const bundledMigrations: Migration[] = [
   { name: '001_core.sql', sql: m01 },
@@ -51,4 +52,5 @@ export const bundledMigrations: Migration[] = [
   { name: '022_visit_hours_card_style.sql', sql: m22 },
   { name: '023_ad_authorizations.sql', sql: m23 },
   { name: '024_terms_acceptance.sql', sql: m24 },
+  { name: '025_security_hardening.sql', sql: m25 },
 ];

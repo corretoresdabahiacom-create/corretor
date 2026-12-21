@@ -21,3 +21,16 @@ jobs:
       - run: npm run build
       - name: Worker compila (bundle Cloudflare)
         run: npx wrangler deploy --dry-run --outdir /tmp/worker-bundle
+
+  seguranca:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Dependências com vulnerabilidade conhecida (produção)
+        run: npm audit --omit=dev --audit-level=high
+      - name: Varredura de segredos no histórico (gitleaks)
+        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest detect --source /repo --redact --no-banner

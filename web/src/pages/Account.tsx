@@ -1,10 +1,50 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ApiError, post } from '../api';
+import { ApiError, del, get, post } from '../api';
 import { useToast } from '../ui';
 import { Field } from '../ui';
 import { useSession } from '../session';
 import { L } from '../format';
+
+function Security() {
+  const toast = useToast();
+  const [mfa, setMfa] = useState<{ enabled: boolean; required: boolean } | null>(null);
+  const [sess, setSess] = useState<any[]>([]);
+  const [setup, setSetup] = useState<{ secret: string; otpauth: string } | null>(null);
+  const [code, setCode] = useState(''); const [pw, setPw] = useState(''); const [rec, setRec] = useState<string[] | null>(null); const [err, setErr] = useState('');
+  const load = () => { get('/api/auth/mfa').then(setMfa).catch(() => {}); get('/api/auth/sessions').then(setSess).catch(() => {}); };
+  useEffect(load, []);
+  const run = async (fn: () => Promise<void>) => { setErr(''); try { await fn(); } catch (e) { setErr(e instanceof ApiError ? e.message : 'Não foi possível concluir.'); } };
+  if (!mfa) return null;
+  return (
+    <section className="card stack">
+      <h2>Segurança</h2>
+      <h3 style={{ margin: 0 }}>Verificação em duas etapas {mfa.enabled ? '(ativa)' : '(desativada)'}</h3>
+      {!mfa.enabled && mfa.required && <div className="alert err" role="alert">Administradores devem ativar a verificação em duas etapas: ela protege os dados dos seus clientes.</div>}
+      {!mfa.enabled && !setup && <button className="btn" onClick={() => run(async () => setSetup(await post('/api/auth/mfa/setup')))}>Ativar com aplicativo autenticador</button>}
+      {setup && <>
+        <p className="small" style={{ margin: 0 }}>Abra um aplicativo autenticador (Google Authenticator, Microsoft Authenticator, Authy…), escolha “inserir chave” e digite: <b style={{ userSelect: 'all' }}>{setup.secret}</b></p>
+        <Field label="Código de 6 dígitos mostrado no app"><input inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value)} /></Field>
+        <button className="btn primary" onClick={() => run(async () => { const r = await post('/api/auth/mfa/enable', { code }); setRec(r.recovery); setSetup(null); setCode(''); load(); })}>Confirmar e ativar</button>
+      </>}
+      {rec && <div className="alert" role="status"><b>Guarde estes códigos de recuperação</b> (cada um funciona uma vez; não serão mostrados de novo):<pre style={{ margin: '.4rem 0 0' }}>{rec.join('\n')}</pre></div>}
+      {mfa.enabled && <>
+        <Field label="Para desativar: senha"><input type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
+        <Field label="e código do app (ou de recuperação)"><input value={code} onChange={(e) => setCode(e.target.value)} /></Field>
+        <button className="btn" disabled={!pw || !code} onClick={() => run(async () => { await post('/api/auth/mfa/disable', { password: pw, code }); setPw(''); setCode(''); setRec(null); toast('Verificação em duas etapas desativada'); load(); })}>Desativar</button>
+      </>}
+      <h3 style={{ margin: '.6rem 0 0' }}>Aparelhos conectados</h3>
+      <ul className="stack" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+        {sess.map((x) => <li key={x.id} className="row small">
+          <span>{x.current ? <b>Este aparelho · </b> : null}{x.device || 'Aparelho desconhecido'} · IP {x.ip ?? '—'} · último uso {new Date(x.last_seen_at).toLocaleString('pt-BR')}</span>
+          {!x.current && <button className="btn right" onClick={() => run(async () => { await del('/api/auth/sessions/' + x.id); load(); })}>Encerrar</button>}
+        </li>)}
+      </ul>
+      {sess.length > 1 && <button className="btn" onClick={() => run(async () => { const r = await post('/api/auth/sessions/revoke-others'); toast(`${r.encerradas} sessão(ões) encerrada(s)`); load(); })}>Encerrar todas as outras sessões</button>}
+      {err && <div className="alert err" role="alert">{err}</div>}
+    </section>
+  );
+}
 
 export default function Account() {
   const { session, refresh } = useSession(); const nav = useNavigate();
@@ -42,6 +82,7 @@ export default function Account() {
         </p>
         <p className="small" style={{ margin: 0 }}><Link to="/termos">Termos de Uso</Link> · <Link to="/privacidade">Política de Privacidade</Link> · <Link to="/termos#cookies">Cookies</Link> · <Link to="/privacidade#coleta">Quais dados coletamos</Link></p>
       </section>
+      <Security />
       <section className="card stack">
         <h2>Trocar senha</h2>
         <Field label="Senha atual"><input type="password" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} /></Field>

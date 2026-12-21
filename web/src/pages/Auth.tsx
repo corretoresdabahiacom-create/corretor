@@ -27,12 +27,18 @@ export function Login() {
   const { refresh } = useSession();
   const nav = useNavigate();
   const [email, setEmail] = useState(''); const [password, setPassword] = useState('');
-  const { busy, error, submit } = useSubmit(async () => { await post('/api/auth/login', { email, password }); await refresh(); nav('/'); });
+  const [code, setCode] = useState(''); const [needCode, setNeedCode] = useState(false);
+  const { busy, error, submit } = useSubmit(async () => {
+    try { await post('/api/auth/login', { email, password, code: code || undefined }); }
+    catch (e) { if (e instanceof ApiError && e.body?.code === 'mfa_required') setNeedCode(true); throw e; }
+    await refresh(); nav('/');
+  });
   return (
     <Box title="Entrar">
       <form className="stack" onSubmit={submit}>
         <Field label="E-mail"><input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
         <Field label="Senha"><input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
+        {needCode && <Field label="Código de verificação" hint="6 dígitos do app autenticador (ou um código de recuperação)"><input inputMode="numeric" autoComplete="one-time-code" autoFocus required value={code} onChange={(e) => setCode(e.target.value)} /></Field>}
         {error && <div className="alert err" role="alert">{error}</div>}
         <button className="btn primary" disabled={busy}>{busy ? 'Entrando…' : 'Entrar'}</button>
       </form>

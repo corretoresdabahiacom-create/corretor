@@ -4,6 +4,7 @@ import { ZodError } from 'zod';
 import { config } from './lib/config.js';
 import { q1 } from './db/pool.js';
 import { authRoutes } from './routes/auth.js';
+import { securityRoutes } from './routes/security.js';
 import { peopleRoutes } from './routes/people.js';
 import { propertyRoutes } from './routes/properties.js';
 import { dealRoutes } from './routes/deals.js';
@@ -57,6 +58,7 @@ export async function buildApp(opts: { logger?: boolean; rateLimit?: boolean } =
   });
 
   await app.register(authRoutes);
+  await app.register(securityRoutes);
   await app.register(peopleRoutes);
   await app.register(propertyRoutes);
   await app.register(dealRoutes);

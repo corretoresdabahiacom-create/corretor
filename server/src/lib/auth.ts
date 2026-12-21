@@ -82,10 +82,11 @@ export function passwordProblem(p: string, context: string[] = []): string | nul
   return null;
 }
 
-export async function createSession(userId: string, reply: FastifyReply) {
+export async function createSession(userId: string, reply: FastifyReply, req?: FastifyRequest) {
   const token = newToken();
   const expires = new Date(Date.now() + config.sessionDays * 86400_000);
-  await q('INSERT INTO sessions(token_hash,user_id,expires_at) VALUES ($1,$2,$3)', [hashToken(token), userId, expires]);
+  const ua = String(req?.headers['user-agent'] ?? '').slice(0, 200) || null;
+  await q('INSERT INTO sessions(token_hash,user_id,expires_at,ip,user_agent) VALUES ($1,$2,$3,$4,$5)', [hashToken(token), userId, expires, req?.ip ?? null, ua]);
   reply.setCookie(COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
@@ -99,11 +100,12 @@ export async function loadUser(req: FastifyRequest): Promise<AuthUser | null> {
   const token = req.cookies?.[COOKIE];
   if (!token) return null;
   const row = await q1(
-    `SELECT u.id, u.org_id, u.email, u.name, u.role
+    `SELECT u.id, u.org_id, u.email, u.name, u.role, (s.last_seen_at < now() - interval '10 minutes') AS stale
        FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = $1 AND s.expires_at > now() AND u.active`,
     [hashToken(token)],
   );
+  if (row?.stale) await q('UPDATE sessions SET last_seen_at=now() WHERE token_hash=$1', [hashToken(token)]);
   return row ? { id: row.id, orgId: row.org_id, email: row.email, name: row.name, role: row.role } : null;
 }
 

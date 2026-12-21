@@ -1,5 +1,7 @@
-import type { FastifyInstance } from '../http/mini.js';
+import type { FastifyInstance, FastifyRequest } from '../http/mini.js';
 import { sendMail } from '../lib/mailer.js';
+import { lockedFor, recordFail, recordSuccess } from '../lib/lockout.js';
+import { mfaEnabled, checkSecondFactor } from '../lib/mfa.js';
 import { limitProblem } from '../lib/plans.js';
 import { z } from 'zod';
 import { effectiveTheme } from '../lib/appTheme.js';
@@ -48,6 +50,12 @@ async function notifyPasswordChanged(userId: string, how: string) {
   } catch { /* melhor esforço */ }
 }
 
+async function notifyNewLogin(email: string, req: FastifyRequest) {
+  try {
+    await sendMail({ to: email, subject: 'Novo acesso à sua conta', text: `Houve um acesso à sua conta do ${config.appName} em ${new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })} a partir de um endereço que não usávamos antes (IP ${req.ip}).\n\nSe foi você, ignore. Se NÃO foi, troque a senha agora e encerre as sessões em Minha conta > Segurança: ${config.publicOrigin}/conta` });
+  } catch { /* melhor esforço */ }
+}
+
 export async function authRoutes(app: FastifyInstance) {
   // Criar imobiliária + administrador
   app.post('/api/auth/register', rl(10, '1 hour'), async (req, reply) => {
@@ -73,26 +81,37 @@ export async function authRoutes(app: FastifyInstance) {
       }
       return { orgId: org.id, userId: user.id };
     });
-    await createSession(result.userId, reply);
+    await createSession(result.userId, reply, req);
     req.user = { id: result.userId, orgId: result.orgId, email: body.email, name: body.name, role: 'admin' };
     await audit(req, 'org.create', 'organization', result.orgId);
     return reply.code(201).send({ ok: true });
   });
 
   app.post('/api/auth/login', rl(10, '15 minutes'), async (req, reply) => {
-    const body = z.object({ email: emailSchema, password: z.string().min(1) }).parse(req.body);
+    const body = z.object({ email: emailSchema, password: z.string().min(1), code: z.string().max(40).optional() }).parse(req.body);
+    const wait = await lockedFor(body.email, req.ip);
+    if (wait > 0) return reply.code(429).header('retry-after', String(wait)).send({ error: `Muitas tentativas. Tente de novo em ${Math.ceil(wait / 60)} min.` });
+    const fail = async () => { await recordFail(body.email, req.ip); return reply.code(401).send({ error: 'E-mail ou senha incorretos.' }); };
     const u = await q1('SELECT id, org_id, password_hash, active FROM users WHERE email=$1', [body.email]);
     // mensagem genérica: não revela se o e-mail existe (e o tempo de resposta também não: conferência falsa)
-    if (!u || !u.active) { await burnPasswordCheck(body.password); return reply.code(401).send({ error: 'E-mail ou senha incorretos.' }); }
+    if (!u || !u.active) { await burnPasswordCheck(body.password); return fail(); }
     if (!(await canVerifyPassword(u.password_hash))) {
       // Conta criada antes da mudança para o Cloudflare (senha argon2): sem isto, a pessoa via só "senha incorreta" para sempre.
       return reply.code(409).send({ error: 'Esta conta foi criada antes da mudança de servidor e precisa de uma nova senha. Peça ao responsável pelo sistema para redefini-la.', code: 'senha_legada' });
     }
-    if (!(await verifyPassword(u.password_hash, body.password))) return reply.code(401).send({ error: 'E-mail ou senha incorretos.' });
+    if (!(await verifyPassword(u.password_hash, body.password))) return fail();
+    if (await mfaEnabled(u.id)) {
+      if (!body.code) return reply.code(401).send({ error: 'Informe o código de verificação em duas etapas.', code: 'mfa_required' });
+      if (!(await checkSecondFactor(u.id, body.code))) { await recordFail(body.email, req.ip); return reply.code(401).send({ error: 'Código de verificação inválido.', code: 'mfa_required' }); }
+    }
+    await recordSuccess(body.email, req.ip);
     if (needsRehash(u.password_hash)) await q('UPDATE users SET password_hash=$2 WHERE id=$1', [u.id, await hashPassword(body.password)]);
-    await createSession(u.id, reply);
+    // Novo acesso: nenhum login anterior deste IP nos últimos 90 dias (e já houve algum login antes) -> avisa o titular.
+    const known = await q1(`SELECT COUNT(*) FILTER (WHERE ip=$2) AS same, COUNT(*) AS total FROM audit_log WHERE user_id=$1 AND action='auth.login' AND created_at > now() - interval '90 days'`, [u.id, req.ip]);
+    await createSession(u.id, reply, req);
     req.user = { id: u.id, orgId: u.org_id, email: body.email, name: '', role: 'consulta' };
     await audit(req, 'auth.login', 'user', u.id);
+    if (Number(known?.total) > 0 && Number(known?.same) === 0) void notifyNewLogin(body.email, req);
     return { ok: true };
   });
 
@@ -269,7 +288,7 @@ export async function authRoutes(app: FastifyInstance) {
       await c.query('UPDATE invites SET accepted_at=now() WHERE id=$1', [inv.id]);
       return u;
     });
-    await createSession(user.id, reply);
+    await createSession(user.id, reply, req);
     return reply.code(201).send({ ok: true });
   });
 }
