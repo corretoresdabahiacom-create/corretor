@@ -33,4 +33,4 @@ jobs:
       - name: Dependências com vulnerabilidade conhecida (produção)
         run: npm audit --omit=dev --audit-level=high
       - name: Varredura de segredos no histórico (gitleaks)
-        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest detect --source /repo --redact --no-banner
+        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest detect --source /repo --redact --no-banner -v
