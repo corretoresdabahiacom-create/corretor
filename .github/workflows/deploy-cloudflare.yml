@@ -30,7 +30,7 @@ jobs:
           case "$PUBLIC_ORIGIN" in */) echo "::error::PUBLIC_ORIGIN não pode terminar com /"; exit 1;; https://*) ;; *) echo "::error::PUBLIC_ORIGIN deve começar com https:// (ex.: https://corretor.SEU.workers.dev)"; exit 1;; esac
           case "$DATABASE_URL" in *sslmode=require*) ;; *) echo "::error::DATABASE_URL precisa terminar com ?sslmode=require"; exit 1;; esac
           echo "ok=true" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.cfg.outputs.ok == 'true'
       - uses: actions/setup-node@v4
         if: steps.cfg.outputs.ok == 'true'
