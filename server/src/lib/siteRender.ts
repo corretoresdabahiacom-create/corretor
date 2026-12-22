@@ -118,6 +118,8 @@ const IOS_CSS = `body{background:radial-gradient(1100px 520px at 12% -140px,colo
 h1,h2,h3{letter-spacing:-.024em;font-weight:700}
 .hd{background:color-mix(in srgb,var(--hb) 74%,transparent);-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px);border-bottom:1px solid color-mix(in srgb,var(--hf) 9%,transparent)}
 .lg img{border-radius:12px;box-shadow:0 1px 3px #0002}
+/* logomarca em 3D: placa em relevo com brilho, sombra profunda e leve inclinação ao passar o mouse */
+.emb{overflow:visible}.lg{perspective:600px}.lgm,.lg img{transition:transform .35s ease,box-shadow .35s ease}.lgm{background:linear-gradient(145deg,#fff,#e9edf1);border:1px solid rgb(255 255 255/.9);border-radius:16px!important;padding:6px 14px 8px 8px!important;box-shadow:inset 0 2px 2px #fff,inset 0 -3px 6px rgb(0 0 0/.08),0 2px 0 rgb(0 0 0/.06),0 10px 22px -6px rgb(0 0 0/.45),0 22px 34px -16px rgb(0 0 0/.35)}.lg:hover .lgm,.lg:hover img{transform:rotateX(8deg) rotateY(-10deg) translateY(-2px)}.lg img{filter:drop-shadow(0 2px 0 rgb(0 0 0/.12)) drop-shadow(0 8px 10px rgb(0 0 0/.3))}@media(prefers-reduced-motion:reduce){.lg:hover .lgm,.lg:hover img{transform:none}}
 .mn a{border-radius:999px}.mn a:hover{background:color-mix(in srgb,currentColor 12%,transparent)}
 .r-suave .btn,.r-redondo .btn{border-radius:999px}.btn{font-weight:650;letter-spacing:-.005em;box-shadow:0 1px 2px #0002}.btn:hover{box-shadow:0 8px 22px color-mix(in srgb,var(--p) 35%,transparent)}.btn.o{box-shadow:none}
 .pc,.box,.fm,.flt,.svc div,.ct a,.ct div,.vd,.kv div,.cats a,.nb,.emp,.cmp th{border:1px solid color-mix(in srgb,var(--tx) 7%,transparent);box-shadow:0 1px 2px rgb(0 0 0/.04),0 10px 30px rgb(0 0 0/.06)}
@@ -410,7 +412,7 @@ export function vcard(c: SiteCtx): string | null {
 // ---- Mapa (Leaflet servido em /vendor, tiles do OpenStreetMap) ----
 /** Nome em duas cores (modelo Fluxo): primeira parte na cor principal, o resto na de destaque. */
 export function wordmarkHtml(name: string) { const [a, b] = splitWordmark(name); return `<span class="wm"><b>${esc(a)}</b><i>${esc(b)}</i></span>`; }
-const emblemSvg = (w: number, id = 'hfx') => `<svg class="emb" viewBox="0 0 ${w * 1.1} ${w * 0.9}" width="${w}" aria-hidden="true">${emblemPaths(w * 0.55, w * 0.45, w * 0.95, id, ['var(--p)', 'var(--s)']).replace(/(\d+\.\d{2})\d+/g, '$1')}</svg>`;
+const emblemSvg = (w: number, id = 'hfx') => `<svg class="emb" viewBox="0 0 ${w * 1.1} ${w * 0.9}" width="${w}" aria-hidden="true">${emblemPaths(w * 0.55, w * 0.45, w * 0.95, id, ['var(--p)', 'var(--s)'], true).replace(/(\d+\.\d{2})\d+/g, '$1')}</svg>`;
 // Modelo "Fluxo": fundo claro tipo parede, emblema e nome em duas cores, slogan em maiúsculas, botões e detalhes em degradê.
 const FLUX_CSS = `body.st-fluxo{background:#f6f6f3}.st-fluxo .hd{background:rgb(255 255 255/.86)}.st-fluxo .wm{font-weight:800;letter-spacing:.04em;text-transform:uppercase}.st-fluxo .wm b{color:var(--p);font-weight:800}.st-fluxo .wm i{color:var(--s);font-style:normal}
 .st-fluxo .fxh{background:radial-gradient(ellipse at 50% 30%,#fff,#f6f6f3 70%);color:var(--tx);text-align:center;padding:40px 0 48px;min-height:0!important}.st-fluxo .fxh .w{padding-top:0!important;padding-bottom:0!important;min-height:0!important}.st-fluxo .fxh:after{display:none}.st-fluxo .fxh .w{display:flex;flex-direction:column;align-items:center;gap:26px}.st-fluxo .fxm{display:flex;flex-direction:column;align-items:center}

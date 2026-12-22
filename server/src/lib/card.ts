@@ -1,7 +1,7 @@
 import QRCode from 'qrcode';
 import { escXml, onColor, type Brand, logoNameOf } from './brand.js';
 
-export interface CardData { photo?: string | null; socials?: { kind: string; url: string }[]; orgName: string; brand: Brand; logo?: string | null; name: string; title?: string; phone?: string; whatsapp?: string; email?: string; creci?: string; url: string; services?: string[]; headline?: 'imobiliaria' | 'corretor' }
+export interface CardData { photo?: string | null; socials?: { kind: string; url: string }[]; orgName: string; brand: Brand; logo?: string | null; name: string; title?: string; phone?: string; whatsapp?: string; email?: string; creci?: string; crecUf?: string; url: string; services?: string[]; headline?: 'imobiliaria' | 'corretor' }
 const W = 1063, H = 591; // 90 x 50 mm a 300 dpi
 const FONT = "font-family=\"Inter, -apple-system, 'SF Pro Display', 'Helvetica Neue', 'DejaVu Sans', Arial, sans-serif\"";
 const fit = (s: string, max: number) => (s.length > max ? s.slice(0, max - 1) + '…' : s);
@@ -75,7 +75,7 @@ export function renderCard(side: 'front' | 'back', layout: Brand['card_layout'],
 // ---------- modelo "Fluxo" (personalizado): fundo claro, emblema casa + infinito em degradê, nome em duas cores ----------
 /** Emblema: casa (telhado com beiral, paredes, porta e chaminé) apoiada num laço infinito, em degradê.
  *  (cx, cy) é o centro visual do conjunto; w é a largura do laço. Altura total ≈ 0,82·w. */
-export function emblemPaths(cx: number, cy: number, w: number, grad: string, colors?: [string, string]) {
+export function emblemPaths(cx: number, cy: number, w: number, grad: string, colors?: [string, string], d3 = false) {
   const a = w / 2, h = w * 0.17, half = h * 1.2, sw = Math.max(4, w * 0.058);
   const wallH = a * 0.44, roofH = a * 0.42, total = roofH + wallH + half * 2;
   const top = cy - total / 2, eave = top + roofH, base = eave + wallH, ly = base + half; // ly: centro do laço
@@ -93,8 +93,26 @@ export function emblemPaths(cx: number, cy: number, w: number, grad: string, col
   const gid = `${grad}E${Math.round(cx)}${Math.round(cy)}`;
   const st = (c: string) => (c.startsWith('var(') ? `style="stop-color:${c}"` : `stop-color="${c}"`);
   const stops = colors ? `<stop offset="0" ${st(colors[0])}/><stop offset=".4" ${st(colors[0])}/><stop offset=".6" ${st(colors[1])}/><stop offset="1" ${st(colors[1])}/>` : '';
-  return `<defs><linearGradient id="${gid}" ${colors ? '' : `href="#${grad}" `}gradientUnits="userSpaceOnUse" x1="${(cx - a - sw).toFixed(1)}" y1="0" x2="${(cx + a + sw).toFixed(1)}" y2="0">${stops}</linearGradient></defs><g fill="none" stroke="url(#${gid})" stroke-width="${sw.toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"><path d="${loop}"/><path d="${walls}"/><path d="${roof}"/><path d="${door}" stroke-width="${(sw * 0.8).toFixed(1)}"/><path d="${win}" stroke-width="${(sw * 0.7).toFixed(1)}"/><path d="${ch}" stroke-width="${(sw * 0.8).toFixed(1)}"/></g>`;
+  const body = `<g fill="none" stroke="url(#${gid})" stroke-width="${sw.toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"><path d="${loop}"/><path d="${walls}"/><path d="${roof}"/><path d="${door}" stroke-width="${(sw * 0.8).toFixed(1)}"/><path d="${win}" stroke-width="${(sw * 0.7).toFixed(1)}"/><path d="${ch}" stroke-width="${(sw * 0.8).toFixed(1)}"/></g>`;
+  const defs = `<defs><linearGradient id="${gid}" ${colors ? '' : `href="#${grad}" `}gradientUnits="userSpaceOnUse" x1="${(cx - a - sw).toFixed(1)}" y1="0" x2="${(cx + a + sw).toFixed(1)}" y2="0">${stops}</linearGradient></defs>`;
+  if (!d3) return `${defs}${body}`;
+  // visual 3D: sombra suave no chão, extrusão em camadas escuras e brilho no topo
+  const dark = (c: string) => (c.startsWith('var(') ? 'rgba(0,0,0,.45)' : mixHex(c, '#000000', 0.45));
+  const dc = colors ? dark(colors[1]) : '#0b3b36', st3 = (dx: number, dy: number, col: string, op = 1) => `<g transform="translate(${dx.toFixed(2)} ${dy.toFixed(2)})" opacity="${op}" fill="none" stroke="${col}" stroke-width="${sw.toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"><path d="${loop}"/><path d="${walls}"/><path d="${roof}"/><path d="${door}" stroke-width="${(sw * 0.8).toFixed(1)}"/><path d="${win}" stroke-width="${(sw * 0.7).toFixed(1)}"/><path d="${ch}" stroke-width="${(sw * 0.8).toFixed(1)}"/></g>`;
+  const depth = Math.max(2.5, w * 0.03), layers = [1, 2, 3, 4, 5, 6].map((n) => st3(depth * n / 6 * 0.55, depth * n / 6, dc)).join('');
+  const sh = `<g filter="url(#${gid}b)">${st3(depth * 1.6, depth * 2.6, '#000000', 0.28)}</g>`;
+  const hi = `<g transform="translate(${(-sw * 0.12).toFixed(2)} ${(-sw * 0.16).toFixed(2)})" fill="none" stroke="#ffffff" stroke-opacity=".38" stroke-width="${(sw * 0.22).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"><path d="${loop}"/><path d="${walls}"/><path d="${roof}"/><path d="${door}" stroke-width="${(sw * 0.8).toFixed(1)}"/><path d="${win}" stroke-width="${(sw * 0.7).toFixed(1)}"/><path d="${ch}" stroke-width="${(sw * 0.8).toFixed(1)}"/></g>`;
+  return `${defs}<defs><filter id="${gid}b" x="-20%" y="-20%" width="140%" height="150%"><feGaussianBlur stdDeviation="${(depth * 0.9).toFixed(1)}"/></filter></defs>${sh}${layers}${body}${hi}`;
+
 }
+/** "CRECI/BA nº 31.262": aceita "31.262", "BA 31.262" ou "CRECI/BA 31.262"; a UF vem do texto ou do cadastro do site. */
+export function creciLabel(creci?: string, uf?: string) {
+  const m = /^\s*(?:creci)?[\s/:-]*(?:([A-Za-z]{2})(?![A-Za-z]))?[\s/:-]*(?:n[º°o.]*\s*)?(.*?)\s*$/i.exec(creci ?? '');
+  const num = m?.[2]?.trim(); if (!num) return '';
+  const u = (m?.[1] || uf || '').toUpperCase();
+  return `CRECI${u ? '/' + u : ''} nº ${num}`;
+}
+const mixHex = (a: string, b: string, t: number) => { const f = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16); return '#' + [0, 1, 2].map((i) => Math.round(f(a, i) * (1 - t) + f(b, i) * t).toString(16).padStart(2, '0')).join(''); };
 /** Divide o nome em duas partes para colorir (2+ palavras: primeira | resto; uma palavra: ao meio). */
 export function splitWordmark(name: string): [string, string] {
   const t = name.trim().toUpperCase(), w = t.split(/\s+/);
@@ -109,34 +127,37 @@ export function logoLockup(x: number, y: number, maxW: number, h: number, P: str
   const fs = Math.min(h * 0.46, room / Math.max(4, (a + b).length * 0.7));
   const t = tag.toUpperCase(), ts = Math.min(h * 0.15, room / Math.max(10, t.length * 0.62));
   const ny = y + h / 2 + (t ? fs * 0.12 : fs * 0.36);
-  return `${emblemPaths(x + ew / 2, y + h / 2, ew, id, [P, S])}<text x="${tx.toFixed(1)}" y="${ny.toFixed(1)}" ${FONT} font-size="${fs.toFixed(1)}" font-weight="800" letter-spacing="${(fs * 0.04).toFixed(1)}"><tspan fill="${P}">${escXml(a)}</tspan><tspan fill="${S}">${escXml(b)}</tspan></text>${t ? `<text x="${tx.toFixed(1)}" y="${(ny + ts * 1.55).toFixed(1)}" ${FONT} font-size="${ts.toFixed(1)}" font-weight="700" letter-spacing="${(ts * 0.08).toFixed(1)}" fill="${fg}" fill-opacity=".85">${escXml(fit(t, 48))}</text>` : ''}`;
+  return `${emblemPaths(x + ew / 2, y + h / 2, ew, id, [P, S])}<text xml:space="preserve" x="${tx.toFixed(1)}" y="${ny.toFixed(1)}" ${FONT} font-size="${fs.toFixed(1)}" font-weight="800" letter-spacing="${(fs * 0.04).toFixed(1)}"><tspan fill="${P}">${escXml(a)}</tspan><tspan fill="${S}">${escXml(b)}</tspan></text>${t ? `<text x="${tx.toFixed(1)}" y="${(ny + ts * 1.55).toFixed(1)}" ${FONT} font-size="${ts.toFixed(1)}" font-weight="700" letter-spacing="${(ts * 0.08).toFixed(1)}" fill="${fg}" fill-opacity=".85">${escXml(fit(t, 48))}</text>` : ''}`;
 }
 function fluxFront(d: CardData): string {
   const P = d.brand.primary, C = d.brand.card, S = C.accent || d.brand.secondary;
   const bg = C.bg || '#f6f6f3', fg = C.fg || '#1f2a33', soft = mix(fg, bg, 0.35);
   const corretor = (d.headline ?? 'imobiliaria') === 'corretor';
   const person = (d.name ?? '').trim(), org = (d.orgName ?? '').trim();
-  const mark = (C.headline_text || logoNameOf(d.brand, org)).trim();
+  const mark = (C.headline_text || (corretor && person ? person : logoNameOf(d.brand, org))).trim();
   const tag = (C.sub_text || d.brand.tagline || (d.services ?? []).slice(0, 2).join(' • ')).toUpperCase();
   // a linha de baixo traz quem atende (como na logomarca: "Nome - Corretor de imóveis - zap …"); a imobiliária só entra se não estiver já na marca
-  const firm = same(org, mark) || same(org, person) ? '' : org;
-  const who = corretor ? [person, d.title || 'Corretor de imóveis', firm] : [person, d.title || 'Corretor de imóveis', firm];
-  const zap = d.whatsapp || d.phone;
-  const line1 = [...who.filter(Boolean), zap && `zap ${zap}`].filter(Boolean).join(' - ');
-  const line2 = [d.whatsapp && d.phone && d.phone !== d.whatsapp ? `tel ${d.phone}` : '', d.email, d.creci && `CRECI ${d.creci}`].filter(Boolean).join('  ·  ');
+  // ordem pedida: "Nome - Corretor de imóveis - CRECI/UF nº 000" e, abaixo, telefone(s) e e-mail
+  const line1 = [person, d.title || 'Corretor de imóveis', creciLabel(d.creci, d.crecUf)].filter(Boolean).join(' - ');
+  const phones = [...new Set([d.phone, d.whatsapp].filter(Boolean))].join('  ·  ');
+  const line2 = [phones, d.email].filter(Boolean).join('  ·  ');
   const cx = 622;
   // QR Code no canto superior esquerdo, com legenda
   const qt = 190, qx = 40, qy = 40, qb = qt - 26;
   const qr = `<a href="${escXml(d.url)}"><rect x="${qx}" y="${qy}" width="${qt}" height="${qt}" rx="24" fill="#ffffff" stroke="${fg}" stroke-opacity=".1" stroke-width="2"/>${qrSvgPaths(d.url, qx + 13, qy + 13, qb, onColor(P) === '#ffffff' ? mix(P, '#000000', 0.35) : '#111827')}</a>
-  <text x="${qx + qt / 2}" y="${qy + qt + 34}" text-anchor="middle" ${FONT} font-size="20" font-weight="700" letter-spacing="1.5" fill="${soft}">ACESSE O SITE</text>`;
+  <text x="${qx + qt / 2}" y="${qy + qt + 34}" text-anchor="middle" ${FONT} font-size="20" font-weight="700" letter-spacing="1.5" fill="${soft}">ACESSE O SITE</text>
+  <text x="${qx + qt / 2}" y="${qy + qt + 62}" text-anchor="middle" ${FONT} font-size="22" font-weight="800" letter-spacing="1.5" fill="${P}">CLIQUE AQUI</text>`;
   const photo = d.photo ? `<defs><clipPath id="fxp"><circle cx="${W - 112}" cy="112" r="66"/></clipPath></defs><circle cx="${W - 112}" cy="112" r="73" fill="url(#fx)"/><circle cx="${W - 112}" cy="112" r="67" fill="#ffffff"/><image href="${d.photo}" x="${W - 178}" y="46" width="132" height="132" preserveAspectRatio="xMidYMid slice" clip-path="url(#fxp)"/>` : '';
   let head: string, y0: number;
   if (d.logo) {
-    head = `<image href="${d.logo}" x="${cx - 260}" y="34" width="520" height="250" preserveAspectRatio="xMidYMid meet"/>`; y0 = 330;
+    const f3 = `<defs><filter id="lg3" x="-10%" y="-10%" width="125%" height="135%"><feGaussianBlur in="SourceAlpha" stdDeviation="7"/><feOffset dx="5" dy="9" result="b"/><feFlood flood-color="#000" flood-opacity=".3"/><feComposite in2="b" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
+    const own = !!C.headline_text || (corretor && !!person); // nome em destaque escolhido: aparece sob a logomarca
+    if (own) { const [a, b] = splitWordmark(mark), fs = size(a + b, 64, 14); head = `${f3}<image href="${d.logo}" x="${cx - 230}" y="30" width="460" height="200" preserveAspectRatio="xMidYMid meet" filter="url(#lg3)"/><text xml:space="preserve" x="${cx}" y="300" text-anchor="middle" ${FONT} font-size="${fs.toFixed(1)}" font-weight="800" letter-spacing="${(fs * 0.04).toFixed(1)}"><tspan fill="${P}">${escXml(a)}</tspan><tspan fill="${S}">${escXml(b)}</tspan></text>`; y0 = 346; }
+    else { head = `${f3}<image href="${d.logo}" x="${cx - 260}" y="34" width="520" height="250" preserveAspectRatio="xMidYMid meet" filter="url(#lg3)"/>`; y0 = 330; }
   } else {
     const [a, b] = splitWordmark(mark || org);
     const fs = size(a + b, 86, 11);
-    head = `${emblemPaths(cx, 158, 232, 'fx', [P, S])}<text x="${cx}" y="330" text-anchor="middle" ${FONT} font-size="${fs.toFixed(1)}" font-weight="800" letter-spacing="${(fs * 0.04).toFixed(1)}"><tspan fill="${P}">${escXml(a)}</tspan><tspan fill="${S}">${escXml(b)}</tspan></text>
+    head = `${emblemPaths(cx, 158, 232, 'fx', [P, S], true)}<text xml:space="preserve" x="${cx}" y="330" text-anchor="middle" ${FONT} font-size="${fs.toFixed(1)}" font-weight="800" letter-spacing="${(fs * 0.04).toFixed(1)}"><tspan fill="${P}">${escXml(a)}</tspan><tspan fill="${S}">${escXml(b)}</tspan></text>
     ${tag ? `<text x="${cx}" y="378" text-anchor="middle" ${FONT} font-size="${size(tag, 27, 36).toFixed(1)}" font-weight="700" letter-spacing="2.2" fill="${fg}">${escXml(fit(tag, 60))}</text>` : ''}`;
     y0 = tag ? 428 : 388;
   }
@@ -159,7 +180,7 @@ function fluxBack(d: CardData): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="fx" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${P}"/><stop offset="1" stop-color="${S}"/></linearGradient></defs>
 <rect width="${W}" height="${H}" fill="${bg}"/>${emblemPaths(W - 140, 120, 150, 'fx', [P, S]).replace('<g ', '<g opacity=".18" ')}
 <rect x="${x - 26}" y="${y - 26}" width="${box + 52}" height="${box + 52}" rx="44" fill="#ffffff" stroke="${fg}" stroke-opacity=".1" stroke-width="2"/>${qrSvgPaths(d.url, x, y, box, onColor(P) === '#ffffff' ? mix(P, '#000000', 0.35) : '#111827')}
-<text x="${tx}" y="214" ${FONT} font-size="${fs.toFixed(1)}" font-weight="800" letter-spacing="${(fs * 0.04).toFixed(1)}"><tspan fill="${P}">${escXml(wa)}</tspan><tspan fill="${S}">${escXml(wb)}</tspan></text>
+<text xml:space="preserve" x="${tx}" y="214" ${FONT} font-size="${fs.toFixed(1)}" font-weight="800" letter-spacing="${(fs * 0.04).toFixed(1)}"><tspan fill="${P}">${escXml(wa)}</tspan><tspan fill="${S}">${escXml(wb)}</tspan></text>
 <text x="${tx}" y="282" ${FONT} font-size="40" font-weight="700" fill="${fg}">Veja nossos imóveis</text>
 <text x="${tx}" y="332" ${FONT} font-size="${size(shortUrl, 28, 30).toFixed(1)}" font-weight="600" fill="${P}">${escXml(fit(shortUrl, 48))}</text>
 <text x="${tx}" y="380" ${FONT} font-size="25" fill="${soft}">Aponte a câmera para o QR Code</text>

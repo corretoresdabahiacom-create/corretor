@@ -81,7 +81,7 @@ describe('Fase 28 — modelo Fluxo', () => {
     expect(svg).toContain('ACESSE O SITE');
     expect(svg).toContain('<tspan fill="#2b6f87">IMOB</tspan><tspan fill="#e1744f">FLOW</tspan>');
     expect(svg).toContain('GESTÃO CONTÍNUA • RESULTADOS REAIS');
-    expect(svg).toContain('Arnaldo Lima - Corretor de imóveis - zap (75) 99966-0733');
+    expect(svg).toContain('Arnaldo Lima - Corretor de imóveis'); expect(svg).toContain('(75) 99966-0733');
     expect((svg.match(/Arnaldo Lima/g) ?? []).length).toBe(1);
     const back = renderCard('back', 'fluxo', { orgName: 'ImobFlow', brand, name: 'A', url: 'https://x.test/v/imobflow' });
     expect(back).toContain('Veja nossos imóveis');

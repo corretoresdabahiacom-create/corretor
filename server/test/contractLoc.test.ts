@@ -28,3 +28,11 @@ describe('modelo locação residencial com caução', () => {
     expect(html).not.toContain('<b>x</b>');
   });
 });
+
+import { creciLabel } from '../src/lib/card.js';
+describe('creciLabel', () => {
+  it('formata CRECI/UF nº', () => {
+    expect(creciLabel('31.262', 'BA')).toBe('CRECI/BA nº 31.262'); expect(creciLabel('CRECI/BA 31.262')).toBe('CRECI/BA nº 31.262');
+    expect(creciLabel('BA 31.262')).toBe('CRECI/BA nº 31.262'); expect(creciLabel('', 'BA')).toBe('');
+  });
+});

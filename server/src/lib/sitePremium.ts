@@ -55,7 +55,7 @@ export const PREM_CSS = String.raw`
 html:has(body.st-premium){scroll-behavior:auto}
 body.st-premium{--bg:#09090b;--tx:#f4efe6;--card:#141417;--line:rgb(255 255 255/.13);--mut:rgb(244 239 230/.64);--hb:rgb(9 9 11/.58);--hf:#f4efe6;--ac:color-mix(in srgb,var(--s) 82%,#fff 18%);--fh:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;background:var(--bg);color:var(--tx);color-scheme:dark}
 .st-premium .hd{background:var(--hb);-webkit-backdrop-filter:blur(16px) saturate(1.5);backdrop-filter:blur(16px) saturate(1.5);border-bottom:1px solid var(--line)}
-.st-premium .lgm{background:#fff;border-radius:14px;padding:6px 12px}.st-premium .lg img{background:#fff;border-radius:12px;padding:4px 8px;max-height:48px}
+.st-premium .lgm{padding:6px 14px 8px 8px}.st-premium .lg img{background:#fff;border-radius:12px;padding:4px 8px;max-height:48px}
 .st-premium input,.st-premium select,.st-premium textarea{color:var(--tx)}
 .st-premium em{font-style:italic;color:var(--ac);font-weight:500}
 .st-premium .btn.pri{background:var(--ac);color:#15110c;border:0;border-radius:999px;font-weight:700}
@@ -90,7 +90,7 @@ body.st-premium{--bg:#09090b;--tx:#f4efe6;--card:#141417;--line:rgb(255 255 255/
 .st-premium .mbar{background:rgb(14 14 17/.88)}
 .st-premium .pv{background:#2b2113;color:#f4e3c3}
 .st-premium .crumb a,.st-premium .lnk,.st-premium .loc a{color:var(--ac)}.st-premium .tags span:not(.nw):not(.dw):not(.f){background:rgb(255 255 255/.08);color:var(--tx);border-color:var(--line)}
-.st-premium .ask h2{font-size:1.5rem}.st-premium .kick{text-shadow:0 1px 8px rgb(0 0 0/.7)}
+.st-premium .ask h2{font-size:1.5rem}.st-premium .kick{text-shadow:0 1px 8px rgb(0 0 0/.7)}.st-premium .pv-hero .kick{font-family:var(--fh);font-weight:800;font-size:clamp(1rem,1.2rem + .9vw,2rem);letter-spacing:.12em;line-height:1.25;color:#fff;margin:0 0 22px}
 /* texto revelado por máscara */
 .mw{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.14em;margin-bottom:-.14em}.mi{display:inline-block;transform:translateY(112%);transition:transform .95s cubic-bezier(.2,.7,.2,1)}
 .in .mi,.in.mi{transform:none}

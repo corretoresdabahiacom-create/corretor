@@ -18,7 +18,8 @@ describe('Fase 29 — logomarca desenhada em todos os modelos', () => {
       expect((svg.match(/Arnaldo Lima/g) ?? []).length).toBe(1); // o nome completo aparece uma vez
     }
     const fx = renderCard('front', 'fluxo', { ...base, brand });
-    expect(fx).toContain('Arnaldo Lima - Corretor de Imóveis - zap (75) 99966-0733');
+    const fx2 = renderCard('front', 'fluxo', { ...base, brand, creci: '31.262', crecUf: 'BA', email: 'a@b.com' });
+    expect(fx2).toContain('Arnaldo Lima - Corretor de Imóveis - CRECI/BA nº 31.262'); expect(fx2).toContain('(75) 99966-0733  ·  a@b.com'); expect(fx2).toContain('CLIQUE AQUI');
     expect(fx).toContain('<tspan fill="#2b6f87">IMOB</tspan>');
     expect(renderCard('back', 'fluxo', { ...base, brand })).toContain('IMOB</tspan>');
   });

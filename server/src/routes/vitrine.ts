@@ -335,12 +335,12 @@ export async function vitrineRoutes(app: FastifyInstance) {
     const m = /^(front|back)\.(png|svg)$/.exec(String((req.params as any).side));
     if (!m) return reply.code(404).send({ error: 'Não encontrado.' });
     const qy = z.object({ layout: z.enum(['classico', 'moderno', 'minimal', 'fluxo']).optional(), headline: z.enum(['imobiliaria', 'corretor']).optional() }).parse(req.query);
-    const [org, usr, logo, photoBuf] = await Promise.all([q1<any>('SELECT slug,name,brand,public_name FROM organizations WHERE id=$1', [req.user!.orgId]), q1<any>('SELECT name,email,card_profile FROM users WHERE id=$1', [req.user!.id]), loadLogo(req.user!.orgId), loadUserPhoto(req.user!.id)]);
+    const [org, usr, logo, photoBuf] = await Promise.all([q1<any>('SELECT slug,name,brand,public_name,site FROM organizations WHERE id=$1', [req.user!.orgId]), q1<any>('SELECT name,email,card_profile FROM users WHERE id=$1', [req.user!.id]), loadLogo(req.user!.orgId), loadUserPhoto(req.user!.id)]);
     const brand: Brand = brandOf(org.brand); const cp = usr.card_profile ?? {};
     const svg = renderCard(m[1] as 'front' | 'back', qy.layout ?? brand.card_layout, {
       photo: photoBuf ? `data:${sniffMime(photoBuf) ?? 'image/jpeg'};base64,${photoBuf.toString('base64')}` : null, socials: socialList(cp.socials).map((s) => ({ kind: s.kind, url: s.url })),
       orgName: org.public_name || org.name, brand, logo: logo ? `data:${sniffMime(logo) ?? 'image/png'};base64,${logo.toString('base64')}` : null, name: usr.name, title: cp.title,
-      phone: cp.phone ? phoneFmt(cp.phone) : undefined, whatsapp: cp.whatsapp ? phoneFmt(cp.whatsapp) : undefined, email: cp.card_email || usr.email, creci: cp.creci, url: vitrineUrl(org.slug, 'cartao'), services: brand.services, headline: qy.headline ?? cp.headline ?? 'imobiliaria',
+      phone: cp.phone ? phoneFmt(cp.phone) : undefined, whatsapp: cp.whatsapp ? phoneFmt(cp.whatsapp) : undefined, email: cp.card_email || usr.email, creci: cp.creci, crecUf: siteOf(org.site, brand.layout).identity.creci_uf, url: vitrineUrl(org.slug, 'cartao'), services: brand.services, headline: qy.headline ?? cp.headline ?? 'imobiliaria',
     });
     reply.header('cache-control', 'private, no-store');
     if (m[2] === 'svg') return reply.type('image/svg+xml').send(svg);
