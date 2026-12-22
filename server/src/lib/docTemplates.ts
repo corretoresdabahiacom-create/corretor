@@ -355,11 +355,184 @@ const avaliacao: Template = {
     ], d, ['CONTRATANTE: ' + s(d, 'a_nome'), 'CORRETOR(A): ' + s(d, 'corretor_nome') + ' — CRECI ' + s(d, 'corretor_creci')], false),
 };
 
-export const TEMPLATES: Template[] = [
+
+// ---------- locação residencial com caução (modelo completo, 19 cláusulas) ----------
+// Baseado em um contrato real de locação residencial com caução; TODOS os dados pessoais viraram campos e todo o texto pode ser editado no documento.
+const nx = (d: Data, k: string) => { const n = Number(d[k]); return Number.isFinite(n) && has(d, k) ? `${String(n).padStart(2, '0')} (${numeroExtenso(n)})` : BL; };
+const locCaucao: Template = {
+  key: 'locacao_residencial_caucao', title: 'Contrato de Locação de Imóvel Residencial com Caução (completo)', category: 'locacao', version: 1,
+  summary: 'Locação residencial por prazo determinado com caução em dinheiro (pode ser em 2 parcelas), 19 cláusulas: encargos, vistoria, multas, preferência, intermediação por corretores e assinatura eletrônica.',
+  sides: { a: 'Locador (proprietário)', b: 'Locatário (inquilino)' },
+  warnings: [
+    'Caução em dinheiro: a Lei 8.245/91 (art. 38, §2º) limita a caução a 3 aluguéis e manda depositá-la em caderneta de poupança, com os rendimentos devolvidos ao locatário. Se o dinheiro vai direto para o locador, confirme com advogado como documentar isso.',
+    'Revise com advogado multas, honorários de advogado (padrão 20%), protesto/negativação sem aviso e a multa de 3 aluguéis por qualquer infração: cláusulas muito pesadas podem ser reduzidas pela Justiça.',
+    'O prazo mínimo de aviso e a isenção de multa após 12 meses são combinados entre as partes (campos editáveis); deixe o campo em branco para retirar a isenção.',
+    'Anexe o Termo de Vistoria com fotos. Se houver mais de um locador ou cônjuge, todos devem assinar.',
+  ],
+  fields: [
+    ...partyFields('a', 'Locador'),
+    { key: 'a_rg', label: 'Locador: RG e órgão emissor', type: 'text', group: 'Locador' },
+    ...partyFields('b', 'Locatário'),
+    { key: 'b_rg', label: 'Locatário: RG e órgão emissor', type: 'text', group: 'Locatário' },
+    { key: 'b_extra', label: 'Locatário: outros dados (nascimento, naturalidade, CNH, filiação)', type: 'textarea', group: 'Locatário' },
+    ...imovelFields,
+    { key: 'imovel_tipo', label: 'Tipo do imóvel', type: 'text', group: 'Imóvel', default: 'CASA' },
+    { key: 'imovel_comp', label: 'Composição do imóvel (cômodos)', type: 'textarea', group: 'Imóvel', hint: 'Ex.: hall, 02 salas, 03 quartos sendo 01 suíte, banheiro social, garagem coberta' },
+    { key: 'inicio', label: 'Início da locação', type: 'date', group: 'Prazo e valores', required: true },
+    { key: 'meses', label: 'Prazo (meses)', type: 'number', group: 'Prazo e valores', default: '36', required: true },
+    { key: 'valor_aluguel', label: 'Aluguel mensal (R$)', type: 'money', group: 'Prazo e valores', required: true },
+    { key: 'venc_txt', label: 'Vencimento do aluguel', type: 'text', group: 'Prazo e valores', default: '5º (quinto) dia útil de cada mês' },
+    { key: 'indice', label: 'Índice de reajuste anual', type: 'select', group: 'Prazo e valores', options: [['IGP-M/FGV', 'IGP-M/FGV'], ['IPCA', 'IPCA'], ['INPC', 'INPC'], ['IGP-DI', 'IGP-DI']], default: 'IGP-M/FGV' },
+    { key: 'indice_alt', label: 'Índice substituto (na falta do primeiro)', type: 'text', group: 'Prazo e valores', default: 'IPC/FIPE' },
+    { key: 'multa_atraso', label: 'Multa por atraso (%)', type: 'number', group: 'Prazo e valores', default: '10' },
+    { key: 'juros_mes', label: 'Juros de mora (% ao mês)', type: 'number', group: 'Prazo e valores', default: '1' },
+    { key: 'honor_adv', label: 'Honorários de advogado na cobrança (% do débito)', type: 'number', group: 'Prazo e valores', default: '20' },
+    { key: 'pix_titular', label: 'Pagamento: titular da conta', type: 'text', group: 'Pagamento' },
+    { key: 'pix_banco', label: 'Pagamento: banco', type: 'text', group: 'Pagamento' },
+    { key: 'pix_chave', label: 'Pagamento: chave PIX (e tipo)', type: 'text', group: 'Pagamento', hint: 'Ex.: CPF 000.000.000-00' },
+    { key: 'iptu_desde', label: 'IPTU por conta do locatário a partir do ano de', type: 'text', group: 'Encargos' },
+    { key: 'energia_dias', label: 'Prazo para transferir a conta de energia (dias)', type: 'number', group: 'Encargos', default: '30' },
+    { key: 'energia_multa', label: 'Multa diária pela não transferência (R$)', type: 'money', group: 'Encargos', default: '50' },
+    { key: 'isenta_meses', label: 'Após quantos meses o locatário sai sem multa (vazio = sem isenção)', type: 'number', group: 'Rescisão', default: '12' },
+    { key: 'aviso_dias', label: 'Aviso prévio para essa saída (dias)', type: 'number', group: 'Rescisão', default: '60' },
+    { key: 'multa_rescisao', label: 'Multa por devolução antecipada (nº de aluguéis, proporcional)', type: 'number', group: 'Rescisão', default: '3' },
+    { key: 'multa_infracao', label: 'Multa por infração de cláusula (nº de aluguéis)', type: 'number', group: 'Rescisão', default: '3' },
+    { key: 'prazo_reparo', label: 'Prazo para reparar danos após notificação (dias)', type: 'number', group: 'Rescisão', default: '5' },
+    { key: 'pref_dias', label: 'Prazo para o locatário responder sobre preferência (dias)', type: 'number', group: 'Rescisão', default: '30' },
+    { key: 'caucao_valor', label: 'Caução: valor total (R$)', type: 'money', group: 'Garantia (caução)', required: true },
+    { key: 'caucao_p1', label: 'Caução: 1ª parcela, na assinatura (R$)', type: 'money', group: 'Garantia (caução)' },
+    { key: 'caucao_p2', label: 'Caução: 2ª parcela (R$) — vazio = pagamento único', type: 'money', group: 'Garantia (caução)' },
+    { key: 'caucao_venc2', label: 'Caução: vencimento da 2ª parcela', type: 'date', group: 'Garantia (caução)' },
+    { key: 'caucao_indice', label: 'Devolução da caução atualizada por', type: 'text', group: 'Garantia (caução)', default: 'índice da poupança' },
+    ...corretorFields,
+    { key: 'honor_txt', label: 'Honorários de intermediação', type: 'text', group: 'Intermediação', default: '01 (um) aluguel' },
+    { key: 'corretores', label: 'Corretores: um por linha — NOME | CRECI | chave PIX | %', type: 'textarea', group: 'Intermediação', hint: 'Ex.: MARIA SILVA | CRECI 00.000 | PIX CPF 000.000.000-00 | 50%' },
+    { key: 'assin_sistema', label: 'Sistema de assinatura eletrônica', type: 'text', group: 'Fechamento', default: 'GOV.BR' },
+    ...fechamento,
+  ],
+  build: (d) => {
+    const prazo = `${nx(d, 'meses')} meses`;
+    const fim = dataExtenso(addMonthsISO(d.inicio, Number(d.meses)));
+    const ind = s(d, 'indice');
+    const pagto = `${has(d, 'pix_titular') ? `Titular: ${d.pix_titular}` : 'Titular: ' + BL}${has(d, 'pix_banco') ? ` | Banco: ${d.pix_banco}` : ''}${has(d, 'pix_chave') ? ` | Chave PIX: ${d.pix_chave}` : ''}`;
+    const imv = `${s(d, 'imovel_tipo')} de propriedade do LOCADOR, situado em ${imovelTxt(d)}`;
+    const p1 = Number(d.caucao_p1), p2 = Number(d.caucao_p2);
+    const caucaoForma = has(d, 'caucao_p2') && has(d, 'caucao_p1')
+      ? `, a ser quitado em 02 (duas) parcelas: 1ª parcela de ${money(d, 'caucao_p1')}, paga no ato da assinatura deste instrumento; e 2ª parcela de ${money(d, 'caucao_p2')}, com vencimento impreterível em ${dt(d, 'caucao_venc2')}`
+      : ', a ser pago em parcela única, no ato da assinatura deste instrumento';
+    const corr = (d.corretores ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
+    const tabCorr = corr.length ? '\n' + corr.map((l) => '  ▪ ' + l.split('|').map((x) => x.trim()).join(' — ')).join('\n') : `\n  ▪ ${BL}`;
+    const resumo = [
+      'RESUMO DA LOCAÇÃO',
+      `  ▪ Imóvel: ${s(d, 'imovel_tipo')} — ${s(d, 'imovel_desc')}`,
+      `  ▪ Prazo: ${prazo}, de ${dt(d, 'inicio')} a ${fim}`,
+      `  ▪ Aluguel mensal: ${money(d, 'valor_aluguel')}, vencimento: ${s(d, 'venc_txt')}`,
+      `  ▪ Garantia locatícia: caução em dinheiro de ${money(d, 'caucao_valor')}`,
+      `  ▪ Reajuste anual: ${ind}${has(d, 'indice_alt') ? ` (ou ${d.indice_alt} na sua falta)` : ''}`,
+    ].join('\n');
+    const pre = `${resumo}\n\nPelo presente instrumento particular de Contrato de Locação de Imóvel para fim Residencial, por tempo determinado, fundamentado na Lei 8.245/1991, na Lei 10.406/2002 e demais normas aplicáveis, ${party(d, 'a', 'LOCADOR')}${has(d, 'a_rg') ? ` (RG ${d.a_rg})` : ''}; e ${party(d, 'b', 'LOCATÁRIO')}${has(d, 'b_rg') ? ` (RG ${d.b_rg})` : ''}${has(d, 'b_extra') ? `. Outros dados do LOCATÁRIO: ${d.b_extra!.trim()}` : ''}, têm entre si justo e acertado a locação do imóvel abaixo caracterizado, mediante as cláusulas e condições que a seguir reciprocamente aceitam e outorgam. Como garantia locatícia ficou estipulada CAUÇÃO.`;
+    const isenta = has(d, 'isenta_meses') ? `\nParágrafo segundo: Conforme acordado e aceito por ambas as partes, após o cumprimento do período mínimo de ${nx(d, 'isenta_meses')} meses de locação, o LOCATÁRIO poderá rescindir o contrato sem incidência de multa contratual, desde que notifique o LOCADOR por escrito com antecedência mínima de ${nx(d, 'aviso_dias')} dias da data prevista para a desocupação do imóvel. O descumprimento do prazo de aviso prévio sujeitará o LOCATÁRIO ao pagamento da multa proporcional ao período não comunicado dentro do referido prazo.` : '';
+    return compose('Contrato de Locação de Imóvel para Fins Residenciais com Garantia Locatícia', pre, [
+      ['Identificação das partes', 'As partes acima qualificadas declaram que os dados informados são verdadeiros e se comprometem a comunicar formalmente qualquer alteração de endereço, telefone ou e-mail.'],
+      ['Do objeto e destinação', `O objeto do presente contrato de locação RESIDENCIAL é ${imv}, para uso exclusivamente residencial.
+Parágrafo primeiro: O imóvel é constituído por ${s(d, 'imovel_comp')}.
+Parágrafo segundo: A Vistoria do Imóvel será realizada nos dias que antecedem a entrega das chaves ou no próprio ato de sua entrega ao LOCATÁRIO, passando o respectivo Termo de Vistoria, acompanhado de registros fotográficos, a integrar este instrumento como anexo para todos os fins. O LOCATÁRIO declara, desde já, que conferirá e aceitará expressamente as condições, características e o estado de conservação do imóvel constatados no referido termo.
+Parágrafo terceiro: A presente locação destina-se restritivamente ao uso do imóvel para fins RESIDENCIAIS, restando proibido ao LOCATÁRIO usá-lo de forma diferente do previsto, salvo autorização expressa do LOCADOR.
+Parágrafo quarto: Fica vedada a utilização do endereço do imóvel para servir como sede e/ou filial de qualquer comércio/empresa.
+Parágrafo quinto: O LOCATÁRIO obriga-se pela total observância da legislação Federal, Estadual e Municipal, responsabilizando-se pela plena reparação dos danos causados ao imóvel ou a terceiros, independentemente de sua proporção, a não ser que sejam provocados por fenômenos naturais.
+Parágrafo sexto: O LOCATÁRIO se obriga, também, pela perfeita conservação do imóvel locado, obedecendo aos regulamentos Municipais quanto ao passeio, saneamento e publicidade.
+Parágrafo sétimo: O LOCATÁRIO compromete-se, em caráter irrevogável e irretratável, a transferir as contas de energia elétrica para o seu nome no prazo de ${nx(d, 'energia_dias')} dias a partir do início deste contrato, devendo fazer prova disso ao LOCADOR, sob pena de infração contratual, inclusive com multa diária de ${money(d, 'energia_multa')}, sem prejuízo das demais sanções, e, no final da vigência deste contrato, providenciar o desligamento da ligação.`],
+      ['Do prazo', `O prazo da presente locação é de ${prazo}, com início em ${dt(d, 'inicio')} e término em ${fim}, momento em que o imóvel deverá ser devolvido nas condições e características previstas no Termo de Vistoria inicial, efetivando-se com a devolução das chaves ao LOCADOR.
+Parágrafo primeiro: Nos termos do artigo 46 da Lei 8.245/1991, findo o prazo estipulado e não havendo a devolução do imóvel, a locação prorrogar-se-á por prazo indeterminado, mantidas todas as demais cláusulas e condições deste contrato. Ocorrendo a prorrogação, a retomada do imóvel pelo LOCADOR só poderá ocorrer nas hipóteses previstas na referida lei, ou pelo LOCATÁRIO mediante notificação prévia por escrito com antecedência mínima de 30 (trinta) dias, sob pena de pagamento da multa proporcional prevista no artigo 4º da Lei 8.245/1991.${isenta}`],
+      ['Do valor, forma de pagamento e reajuste', `O aluguel mensal inicial, livremente convencionado, é de ${money(d, 'valor_aluguel')}. O pagamento deverá ser efetuado pelo LOCATÁRIO até o ${s(d, 'venc_txt')}, por transferência bancária (TED) ou PIX, cujos dados do titular são:
+  DADOS PARA PAGAMENTO — ${pagto}
+Parágrafo primeiro: O aluguel mensal será reajustado anualmente, na periodicidade mínima determinada pela legislação vigente à data de sua celebração, aplicando-se a variação acumulada do ${ind} no período${has(d, 'indice_alt') ? `, ou, em sua falta, do ${d.indice_alt}` : ''}, ou, em sua falta, o índice que o Governo Federal fixar para correção dos aluguéis, ou ainda qualquer índice de preços, oficial ou não, que reflita a variação dos preços no período do reajuste.`],
+      ['Encargos', `Além do aluguel mensal, o LOCATÁRIO será responsável pelo pagamento dos seguintes encargos do imóvel, ficando obrigado a fornecer cópias dos comprovantes, juntamente com o pagamento do aluguel, todos os meses, independentemente de solicitação do LOCADOR:
+  ▪ Consumo de água, taxa de esgoto e taxa de lixo/resíduos, conforme a fatura (inclusive as taxas de esgoto e lixo, se houver);
+  ▪ Consumo de energia elétrica e contribuição de iluminação pública, conforme a fatura;
+  ▪ Imposto Predial e Territorial Urbano (IPTU)${has(d, 'iptu_desde') ? `, a partir do ano de ${d.iptu_desde}` : ''}, podendo ser pago de forma parcelada, acompanhando as cotas e vencimentos emitidos pela Prefeitura Municipal.
+Parágrafo primeiro: O LOCATÁRIO encaminhará ao LOCADOR, incontinenti, toda correspondência, intimações, notificações e guias de pagamento que lhe forem entregues.
+Parágrafo segundo: Além destas, são obrigações do LOCATÁRIO, conforme o artigo 23 da Lei de Locações:
+  ▪ Servir-se do imóvel para o uso convencionado ou presumido, compatível com a sua natureza e finalidade, tratando-o com o mesmo cuidado como se fosse seu;
+  ▪ Restituir o imóvel, finda a locação, no estado em que o recebeu;
+  ▪ Levar imediatamente ao conhecimento do LOCADOR o surgimento de qualquer dano ou defeito cuja reparação a este incumba, bem como as eventuais turbações de terceiros;
+  ▪ Realizar a imediata reparação dos danos verificados no imóvel ou nas suas instalações, provocados por si, seus dependentes, familiares, visitantes ou prepostos;
+  ▪ Não modificar a forma interna ou externa do imóvel sem o consentimento prévio e por escrito do LOCADOR;
+  ▪ Entregar imediatamente ao LOCADOR os documentos de cobrança de tributos e encargos, bem como qualquer intimação, multa ou exigência de autoridade pública, ainda que dirigida a ele;
+  ▪ Permitir a vistoria do imóvel pelo LOCADOR ou por seu mandatário, mediante combinação prévia de dia e hora, bem como admitir que seja visitado e examinado por terceiros.`],
+      ['Do seguro incêndio e outras providências', `Este contrato não obriga o LOCATÁRIO a fazer seguro contra incêndios, mas não o desobriga da responsabilidade e dos cuidados básicos com a segurança doméstica, para que não ponha em risco a si mesmo e os outros moradores.
+Parágrafo único: Qualquer dano que venha a ocorrer no imóvel por culpa ou dolo do LOCATÁRIO, convidados, pessoas que estejam utilizando o imóvel ou prepostos, obriga-o a pagar, além da multa prevista na cláusula "Da multa por infração", todas as despesas por danos causados ao imóvel, devendo restituí-lo no estado em que o recebeu.`],
+      ['Tolerância e atraso no pagamento', `O prazo para pagamento dos aluguéis e demais encargos é improrrogável, e qualquer atraso porventura permitido importa em mera tolerância do LOCADOR, não se caracterizando como modificativo de qualquer de suas obrigações previstas neste contrato, servindo apenas para o caso ocorrido.
+Parágrafo primeiro: Em não ocorrendo o pagamento dos aluguéis e encargos até a data estipulada na cláusula do valor e forma de pagamento, fica o LOCATÁRIO obrigado ao pagamento de multa de ${pct(d, 'multa_atraso')} sobre o valor do aluguel, bem como juros de mora de ${s(d, 'juros_mes')}% ao mês, calculados pro rata die, mais correção monetária pelo mesmo índice utilizado para o reajuste do aluguel.
+Parágrafo segundo: Na hipótese de cobrança judicial ou extrajudicial decorrente exclusivamente da inadimplência do LOCATÁRIO quanto ao aluguel ou aos encargos de sua responsabilidade vencidos durante a vigência desta locação, serão devidos honorários de advogado de ${pct(d, 'honor_adv')} sobre o valor do débito, que será corrigido a partir do vencimento de cada parcela até a data da liquidação, correção esta que incidirá também sobre as multas contratuais e legais e sobre os valores relativos a eventuais perdas e danos constatados no imóvel.
+Parágrafo terceiro: Se ocorrer atraso ou falta de pagamento dos encargos legais e contratualmente previstos referentes ao período da locação e atribuídos ao LOCATÁRIO, as multas e correções exigíveis serão de inteira responsabilidade deste. Ademais, havendo a negativação do nome e CPF do LOCADOR em razão da falta de pagamento de encargos de responsabilidade do LOCATÁRIO, este responderá pelos danos morais e materiais gerados ao LOCADOR. Fica expressamente ressalvado que o LOCATÁRIO não responderá, em hipótese alguma, por débitos, tributos, ações judiciais ou ônus reais anteriores à entrega das chaves ou relativos à titularidade e propriedade do imóvel.`],
+      ['Conservação e modificação', `A verificação do estado de conservação do imóvel será realizada mediante vistoria prévia ou no momento da entrega das chaves, passando o Termo de Vistoria a integrar este instrumento como anexo para todos os efeitos. O LOCATÁRIO obriga-se a restituir o imóvel, ao término da locação, no mesmo estado em que o recebeu, salvo o desgaste natural decorrente do uso normal.
+Parágrafo primeiro: A responsabilidade pelos reparos divide-se da seguinte forma:
+  ▪ LOCADOR: responderá por problemas estruturais do imóvel e por vícios ocultos ou anteriores à locação;
+  ▪ LOCATÁRIO: responderá por todos os danos decorrentes de mau uso, negligência, imprudência ou falta de manutenção rotineira e preventiva durante a locação, obrigando-se a repará-los imediatamente por sua conta, não podendo entregar o imóvel em estado de conservação inferior ao que o encontrou.
+Parágrafo segundo: Qualquer alteração, modificação, acréscimo, redução ou reforma no imóvel, desde que previamente autorizada por escrito pelo LOCADOR, correrá por conta e responsabilidade exclusiva do LOCATÁRIO. As benfeitorias voluptuárias não gerarão direito a indenização e/ou retenção, ficando incorporadas ao imóvel, observando-se quanto às demais a legislação aplicável.
+Parágrafo terceiro: O Termo de Vistoria é parte integrante desta cláusula.`],
+      ['Devolução do imóvel', `A devolução do imóvel depende da prévia vistoria do LOCADOR ou de seu preposto, para verificar seu estado e o cumprimento do que dispõem as cláusulas pertinentes deste contrato.
+Parágrafo primeiro: Verificada a ocorrência de estragos, o LOCATÁRIO é obrigado a indenizar o LOCADOR, permanecendo sua responsabilidade até a entrega efetiva das chaves, que só se dará depois de pagar a indenização pelo valor dos danos existentes e/ou realizar as obras necessárias, correndo ainda por conta deste o aluguel e encargos pelo tempo em que o imóvel permanecer fechado para reformas.
+Parágrafo segundo: Após a vistoria, e constatando o cumprimento dos termos deste contrato, a entrega do imóvel se fará mediante documento escrito em 02 (duas) vias, firmado pelo LOCATÁRIO.
+Parágrafo terceiro: O LOCADOR poderá recusar o recebimento das chaves do imóvel desocupado se o LOCATÁRIO, no ato de sua entrega, não fizer prova bastante da quitação de todos os encargos de locação e taxas.`],
+      ['Da resilição/resolução do contrato', `Além dos casos já mencionados neste contrato e daqueles previstos na legislação específica, o presente contrato ficará resolvido de pleno direito, independentemente de aviso, notificação, interpelação judicial ou extrajudicial e sem que assista ao LOCATÁRIO direito a qualquer indenização, no seguinte caso:
+  a) Na ocorrência de qualquer evento ou incêndio no imóvel locado que implique em sua desocupação, mesmo sem culpa do LOCATÁRIO, ou sobrevindo processo de desapropriação, total ou parcial, ou qualquer fato de força maior que impeça o uso do imóvel locado.
+Parágrafo primeiro: A resilição unilateral do presente contrato por parte do LOCATÁRIO, além do dever de pagar todas as obrigações avençadas, acarretará o pagamento do valor correspondente a ${nx(d, 'multa_rescisao')} meses de aluguel vigente à época da resilição, a título de multa contratual, respeitando a proporcionalidade do artigo 4º da Lei 8.245/91.
+Parágrafo segundo: Finda ou rescindida a presente locação, o LOCATÁRIO obriga-se a restituir o imóvel ao LOCADOR, nos moldes da cláusula de devolução do imóvel.`],
+      ['Vistoria', `O LOCATÁRIO faculta ao LOCADOR o exame ou vistoria do imóvel locado, sempre que este ache conveniente, desde que previamente agendada, em conformidade com o artigo 23 da Lei 8.245/1991.
+Parágrafo primeiro: A recusa ou impedimento por parte do LOCATÁRIO consistirá em infração contratual/legal, facultando ao LOCADOR o direito de requerer o despejo.
+Parágrafo segundo: Se for constatado algum dano, vício e/ou defeito cuja responsabilidade seja atribuída ao LOCATÁRIO nos termos deste contrato (decorrente de mau uso, negligência, imprudência ou falta de manutenção rotineira por ele provocados), ficará o LOCATÁRIO compelido a realizar o respectivo conserto no prazo de ${nx(d, 'prazo_reparo')} dias, contados da notificação. Ressalvam-se expressamente desta exigência os vícios preexistentes, problemas estruturais do imóvel e o desgaste natural decorrente do uso normal, que são de responsabilidade exclusiva do LOCADOR. A ausência de reparo nos danos atribuídos ao LOCATÁRIO, no prazo estipulado, facultará ao LOCADOR o direito de RESOLVER O CONTRATO, sem prejuízo das sanções previstas neste instrumento.`],
+      ['Garantia locatícia', `Para garantir o fiel e total cumprimento deste contrato, o LOCATÁRIO compromete-se a pagar a título de caução o valor total de ${money(d, 'caucao_valor')}${caucaoForma}.
+Os pagamentos deverão ser efetuados por transferência bancária (TED) ou PIX, conforme os dados de pagamento do LOCADOR indicados neste contrato (${pagto}). O valor total da caução será utilizado exclusivamente no final do contrato para cobrir eventuais despesas não honradas pelo LOCATÁRIO, não podendo ser usado para dedução de aluguel, salvo se as demais obrigações do contrato estiverem quitadas. Caso não haja valores a serem pagos pelo LOCATÁRIO, a caução em dinheiro será devolvida a este pelo LOCADOR, devidamente atualizada pelo ${s(d, 'caucao_indice')}.
+Parágrafo primeiro: ${has(d, 'caucao_p2') && has(d, 'caucao_venc2') ? `O não pagamento da 2ª parcela da caução na data estipulada (${dt(d, 'caucao_venc2')}) caracterizará infração contratual grave e descumprimento da obrigação de garantia locatícia, sujeitando o LOCATÁRIO à rescisão imediata do contrato, à aplicação das penalidades previstas neste instrumento e à ação de despejo nos termos da Lei nº 8.245/91.` : 'O não pagamento da caução na data estipulada caracterizará infração contratual grave e descumprimento da obrigação de garantia locatícia, nos termos da Lei nº 8.245/91.'}
+Parágrafo segundo: Do mesmo modo, fica ciente o LOCATÁRIO de que eventual inadimplência, cometimento de infrações legais e/ou contratuais e/ou, ainda, a existência de danos a ele imputados em decorrência desta relação contratual poderão comprometer a restituição dos valores entregues a título de caução ao término do contrato. A falta de quaisquer das garantias enumeradas no art. 37 da Lei nº 8.245/91, por fato imputável ao LOCATÁRIO, constitui infração contratual passível de ação de despejo.`],
+      ['Da multa por infração', `As partes estipulam o pagamento de multa no valor de ${nx(d, 'multa_infracao')} aluguéis vigentes à época da ocorrência do ato infracional, a ser aplicada àquele que infringir quaisquer das cláusulas deste contrato, com exceção daquelas que possuam cláusula penal específica, como o atraso no pagamento do aluguel.`],
+      ['Do direito de preferência', `Em consonância com o artigo 27 e seguintes da Lei de Locações, se o LOCADOR quiser vender o imóvel objeto deste contrato, deverá oferecê-lo por escrito ao LOCATÁRIO, o qual se obriga a responder em até ${nx(d, 'pref_dias')} dias, a partir da comunicação inicial.
+Parágrafo primeiro: A comunicação deverá conter todas as condições do negócio e, em especial, o preço, a forma de pagamento, a existência de ônus reais, bem como o local e horário em que pode ser examinada a documentação pertinente.
+Parágrafo segundo: O LOCATÁRIO perderá o direito de adquirir o imóvel se não se manifestar no prazo estipulado, permitindo, desde logo, ao LOCADOR vistoriar o imóvel com possíveis pretendentes.`],
+      ['Dos deveres do locador', `Parágrafo primeiro: Garantir ao LOCATÁRIO o uso pacífico do imóvel e as demais condições previstas no art. 22 da Lei 8.245/91 (Lei de Locação).
+Parágrafo segundo: Entregar o imóvel com todos os encargos anteriores ao início da locação QUITADOS.
+Parágrafo terceiro: O LOCADOR compromete-se a pagar ao(s) CORRETOR(ES) DE IMÓVEIS, pelos serviços de intermediação imobiliária prestados, honorários no valor total equivalente a ${s(d, 'honor_txt')}, na proporção indicada abaixo para cada profissional. O pagamento integral deverá ser feito por PIX para as contas de titularidade abaixo descritas, servindo os comprovantes de transferência como recibo de quitação perante os profissionais:
+CORRETOR(A) INTERMEDIADOR(A) — REGISTRO CRECI — CHAVE PIX / PROPORÇÃO${tabCorr}`],
+      ['Dos deveres dos corretores de imóveis', `A atuação dos CORRETORES restringe-se exclusivamente à aproximação das partes e à intermediação negocial para a concretização do presente contrato de locação, nos termos do artigo 722 e seguintes do Código Civil, encerrando-se integralmente suas obrigações com a assinatura deste instrumento, a entrega do Termo de Vistoria de entrada e a efetiva entrega das chaves ao LOCATÁRIO.
+Parágrafo único: Fica expressamente ajustado que os CORRETORES não exercerão a administração da locação, a qual ficará sob responsabilidade exclusiva do LOCADOR, isentando-se os profissionais de qualquer responsabilidade quanto ao recebimento de aluguéis e encargos, cobrança de valores em atraso, fiscalização do cumprimento contratual, realização de reparos, vistorias de saída ou eventuais litígios futuros entre LOCADOR e LOCATÁRIO.`],
+      ['Disposições gerais', `  ▪ Quaisquer acordos ou consentimentos escritos realizados entre as partes, extracontratuais, não constituirão novação do presente, ficando a fazer parte integrante do mesmo.
+  ▪ As partes assumem a responsabilidade civil e criminal pela legitimidade de todos os dados, informações e declarações contidas no presente instrumento, as quais, se comprovadamente falsas, ensejarão a imediata resolução contratual, sem prejuízo da adoção das medidas judiciais cabíveis.
+  ▪ O presente instrumento é título executivo extrajudicial, na forma do artigo 784, inciso VIII, do Código de Processo Civil.
+  ▪ Para todos os fins de direito, os contratantes declaram aceitar o presente contrato nos expressos termos em que foi redigido, obrigando-se a si, seus herdeiros e sucessores a bem e fielmente cumpri-lo.
+  ▪ As partes autorizam o Oficial da Circunscrição Imobiliária competente a proceder a todas as anotações, averbações, registros e atos necessários para a formalização da presente transação.
+  ▪ Quaisquer avisos, comunicações, notificações e interpelações extrajudiciais, de parte a parte, só serão consideradas válidas se feitas por escrito e remetidas com aviso de recebimento, protocolo ou qualquer outro meio admitido em direito.
+  ▪ Fica autorizado o protesto do crédito decorrente da presente locação em Cartório de Protesto de Títulos e/ou a negativação do nome e CPF do LOCATÁRIO, a partir do dia seguinte ao vencimento de qualquer parcela.
+  ▪ O presente contrato vale como autorização para que o LOCATÁRIO compareça às concessionárias de serviço público e solicite a mudança de titularidade das contas de consumo mencionadas na cláusula do objeto.`],
+      ['Assinaturas eletrônicas', `As partes reconhecem e concordam que as assinaturas necessárias para a validade e execução deste contrato serão realizadas eletronicamente através do sistema ${s(d, 'assin_sistema')}.
+Parágrafo primeiro: Ambas as partes declaram ter plena ciência e concordância quanto ao uso do sistema de assinatura eletrônica, reconhecendo que as assinaturas eletrônicas têm o mesmo valor legal que as manuscritas, conforme a legislação vigente.
+Parágrafo segundo: As partes comprometem-se a utilizar o sistema de maneira adequada, fornecendo informações precisas e verdadeiras durante o processo de assinatura, bem como adotando as medidas necessárias para garantir a autenticidade e a integridade das assinaturas.
+Parágrafo terceiro: Ambas as partes declaram possuir acesso e habilidade para utilizar o sistema de assinatura eletrônica, bem como acesso à internet e equipamentos compatíveis.`],
+      ['Foro', `As partes elegem o foro da comarca de ${s(d, 'foro')} para dirimir quaisquer questões oriundas do presente contrato, com expressa renúncia de qualquer outro por mais privilegiado que seja ou venha a ser, obrigando-se a parte vencida a pagar à parte vencedora, além das custas processuais, despesas e honorários advocatícios fixados em ${pct(d, 'honor_adv')} sobre o valor do débito e/ou da causa, inclusive a correção monetária dos valores exigidos a qualquer título.`],
+    ], d, ['LOCADOR(A): ' + s(d, 'a_nome'), 'LOCATÁRIO(A): ' + s(d, 'b_nome')]);
+  },
+};
+
+// Aparência do documento (cabeçalho, logomarca, marca d'água, rodapé e cores): disponível em TODOS os modelos e editável por documento.
+const LAYOUT_FIELDS: Field[] = [
+  { key: 'lay_logo', label: 'Logomarca', type: 'select', group: 'Aparência do documento', options: [['auto', 'Logomarca enviada em Marca (ou emblema do aplicativo)'], ['emblema', 'Emblema do aplicativo (casa + infinito)'], ['nenhuma', 'Sem logomarca']], default: 'auto' },
+  { key: 'lay_nome', label: 'Nome ao lado da logomarca', type: 'text', group: 'Aparência do documento', hint: 'Vazio = nome do site/imobiliária.' },
+  { key: 'lay_sub', label: 'Subtítulo do cabeçalho', type: 'text', group: 'Aparência do documento', hint: 'Ex.: Consultoria Imobiliária • Compra, Venda e Locação' },
+  { key: 'lay_creci', label: 'Corretor(a) e CRECI no cabeçalho/rodapé', type: 'text', group: 'Aparência do documento', hint: 'Ex.: ISABELA COSTA | CRECI 20.811' },
+  { key: 'lay_cor1', label: 'Cor principal (#RRGGBB)', type: 'text', group: 'Aparência do documento', hint: 'Vazio = cor do site.' },
+  { key: 'lay_cor2', label: 'Cor secundária (#RRGGBB)', type: 'text', group: 'Aparência do documento' },
+  { key: 'lay_marca', label: "Marca d'água", type: 'select', group: 'Aparência do documento', options: [['logo', 'Logomarca'], ['texto', 'Texto abaixo'], ['nenhuma', 'Sem marca d\'água']], default: 'logo' },
+  { key: 'lay_marca_txt', label: "Texto da marca d'água", type: 'text', group: 'Aparência do documento' },
+  { key: 'lay_rodape', label: 'Rodapé (contato; use quebra de linha)', type: 'textarea', group: 'Aparência do documento', hint: 'Ex.: Telefone, e-mail, endereço' },
+];
+
+const BASE: Template[] = [
   corretagem('venda'), corretagem('locacao'), corretagem('arrendamento'),
-  locacao(false), locacao(true), temporada,
+  locacao(false), locCaucao, locacao(true), temporada,
   compraVenda, reciboSinal, arrendamento, avaliacao,
 ];
+export const TEMPLATES: Template[] = BASE.map((t) => ({ ...t, fields: [...t.fields, ...LAYOUT_FIELDS] }));
 export const templateByKey = (k: string) => TEMPLATES.find((t) => t.key === k);
 export const CATEGORY_LABEL: Record<Category, string> = { corretagem: 'Prestação de serviço de corretagem', locacao: 'Locação', venda: 'Compra e venda', arrendamento: 'Arrendamento', avaliacao: 'Avaliação de imóvel' };
 

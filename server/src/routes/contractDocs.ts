@@ -7,6 +7,7 @@ import { audit, hashToken, newToken, requirePerm } from '../lib/auth.js';
 import { config } from '../lib/config.js';
 import { CATEGORY_LABEL, SOURCES, SOURCE_CHECKED, TEMPLATES, defaults, templateByKey, type Data, type Template } from '../lib/docTemplates.js';
 import { normalizeIndex } from '../lib/indices.js';
+import { renderDocHtml, type DocOrg } from '../lib/docRender.js';
 
 const rl = (max: number, timeWindow: string) => ({ config: { rateLimit: process.env.RATE_LIMIT_DISABLED === 'true' ? false : { max, timeWindow } } });
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
@@ -70,14 +71,10 @@ async function prefill(t: Template, orgId: string, user: { id: string; name: str
 const pub = (d: any) => ({ id: d.id, person_id: d.person_id, property_id: d.property_id, contract_id: d.contract_id, template_key: d.template_key, template_version: d.template_version, title: d.title, status: d.status, copied_from: d.copied_from, created_at: d.created_at, updated_at: d.updated_at });
 
 
-/** Página de leitura/impressão do contrato (link público e prévia do painel). */
-function renderDocHtml(title: string, body: string, status: string, from: string) {
-  const aviso = status === 'rascunho' ? '<div class="av">RASCUNHO para conferência — sem validade até ser assinado.</div>' : '';
-  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${esc(title)}</title>
-<style>body{font:16px/1.6 Georgia,serif;margin:0;background:#f3f4f6;color:#111}.pg{max-width:780px;margin:16px auto;background:#fff;padding:32px 28px;box-shadow:0 1px 6px #0002}pre{white-space:pre-wrap;word-wrap:break-word;font:inherit;margin:0}.av{background:#fef3c7;border:1px solid #f59e0b;padding:8px 12px;margin-bottom:16px;font:14px system-ui,sans-serif}.bar{max-width:780px;margin:12px auto 0;padding:0 12px;font:14px system-ui,sans-serif;display:flex;justify-content:space-between;gap:8px;color:#555}button{font:inherit;padding:6px 12px;cursor:pointer}@media print{body{background:#fff}.bar{display:none}.pg{box-shadow:none;margin:0;padding:0}.av{display:none}}</style></head>
-<body><div class="bar"><span>${esc(from)}</span><button id="pr" type="button">Imprimir / salvar PDF</button></div><div class="pg">${aviso}<pre>${esc(body)}</pre></div>
-<script>document.getElementById('pr').addEventListener('click',function(){window.print()})</script></body></html>`;
-}
+const orgOf = async (orgId: string): Promise<DocOrg> => {
+  const o = await q1<any>('SELECT name, public_name, slug, brand FROM organizations WHERE id=$1', [orgId]);
+  return { ...o, hasLogo: !!(await q1(`SELECT 1 FROM org_assets WHERE org_id=$1 AND kind='logo'`, [orgId])) };
+};
 
 export async function contractDocRoutes(app: FastifyInstance) {
   const perm = requirePerm('docs.contracts');
@@ -198,9 +195,9 @@ export async function contractDocRoutes(app: FastifyInstance) {
   app.get('/api/contract-docs/:id/print', { preHandler: perm }, async (req, reply) => {
     const id = idOf(req); const d = await loadDoc(req.user!.orgId, id);
     if (!d) return notFound(reply);
-    const o = await q1<any>('SELECT name, public_name FROM organizations WHERE id=$1', [req.user!.orgId]);
+    const o = await orgOf(req.user!.orgId);
     await audit(req, 'contractdoc.print', 'contract_doc', id);
-    return reply.header('cache-control', 'no-store').header('x-robots-tag', 'noindex').type('text/html; charset=utf-8').send(renderDocHtml(d.title, d.body, d.status, o?.public_name || o?.name || ''));
+    return reply.header('cache-control', 'no-store').header('x-robots-tag', 'noindex').type('text/html; charset=utf-8').send(renderDocHtml(d.title, d.body, d.status, o, d.data ?? {}));
   });
 
   // Compartilhar: link com validade (padrão 7 dias, máximo 30), revogável. O link completo só aparece na criação.
@@ -227,9 +224,9 @@ export async function contractDocRoutes(app: FastifyInstance) {
     const token = String((req.params as any).token ?? '');
     const gone = () => reply.code(404).header('cache-control', 'no-store').header('x-robots-tag', 'noindex').type('text/html; charset=utf-8').send('<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Link indisponível</title><p style="font:16px system-ui;padding:2rem">Este link expirou ou foi cancelado. Peça um novo ao seu corretor.</p>');
     if (token.length < 20 || token.length > 100) return gone();
-    const s = await q1<any>(`SELECT s.id, d.title, d.body, d.status, o.name AS org, o.public_name FROM contract_doc_shares s JOIN contract_docs d ON d.id=s.doc_id JOIN organizations o ON o.id=d.org_id WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at > now()`, [hashToken(token)]);
+    const s = await q1<any>(`SELECT s.id, d.title, d.body, d.status, d.data, d.org_id, o.name AS org, o.public_name, o.slug, o.brand FROM contract_doc_shares s JOIN contract_docs d ON d.id=s.doc_id JOIN organizations o ON o.id=d.org_id WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at > now()`, [hashToken(token)]);
     if (!s) return gone();
     if (!/bot|crawl|spider|preview|facebookexternalhit|whatsapp|slack|telegram/i.test(String(req.headers['user-agent'] ?? ''))) await q('UPDATE contract_doc_shares SET views=views+1, last_viewed_at=now() WHERE id=$1', [s.id]);
-    return reply.header('cache-control', 'no-store').header('x-robots-tag', 'noindex, nofollow').header('referrer-policy', 'no-referrer').type('text/html; charset=utf-8').send(renderDocHtml(s.title, s.body, s.status, s.public_name || s.org));
+    return reply.header('cache-control', 'no-store').header('x-robots-tag', 'noindex, nofollow').header('referrer-policy', 'no-referrer').type('text/html; charset=utf-8').send(renderDocHtml(s.title, s.body, s.status, { name: s.org, public_name: s.public_name, slug: s.slug, brand: s.brand, hasLogo: !!(await q1(`SELECT 1 FROM org_assets WHERE org_id=$1 AND kind='logo'`, [s.org_id])) }, s.data ?? {}));
   });
 }
