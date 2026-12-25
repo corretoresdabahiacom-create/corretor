@@ -260,7 +260,7 @@ export async function authRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
-  app.get('/api/invites/preview/:token', async (req, reply) => {
+  app.get('/api/invites/preview/:token', rl(30, '15 minutes'), async (req, reply) => {
     const { token } = req.params as { token: string };
     const inv = await q1(
       `SELECT i.email, i.role, o.name AS org_name FROM invites i JOIN organizations o ON o.id=i.org_id

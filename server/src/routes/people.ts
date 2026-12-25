@@ -116,6 +116,9 @@ export async function peopleRoutes(app: FastifyInstance) {
 
   app.post('/api/people', { preHandler: requirePerm('people.write') }, async (req, reply) => {
     const body = personSchema.parse(req.body);
+    if (body.owner_user_id && !(await q1('SELECT 1 FROM users WHERE id=$1 AND org_id=$2', [body.owner_user_id, req.user!.orgId]))) {
+      return reply.code(400).send({ error: 'Responsável não encontrado.' });
+    }
     const force = (req.query as any)?.force === 'true';
     const dups = await findDuplicates(req.user!.orgId, body);
     if (dups.length && !force) {
@@ -161,6 +164,9 @@ export async function peopleRoutes(app: FastifyInstance) {
     if (!cur) return reply.code(404).send({ error: 'Pessoa não encontrada.' });
     // Quem não pode ver o documento/observações privadas também não pode sobrescrevê-los às cegas.
     const merged = personSchema.parse({ ...cur, ...(req.body as object), document: can(req.user!.role, 'people.document') ? ((req.body as any).document ?? cur.document) : cur.document });
+    if (merged.owner_user_id && !(await q1('SELECT 1 FROM users WHERE id=$1 AND org_id=$2', [merged.owner_user_id, req.user!.orgId]))) {
+      return reply.code(400).send({ error: 'Responsável não encontrado.' });
+    }
     const p = await q1(
       `UPDATE people SET kind=$3,name=$4,display_name=$5,document=$6,document_norm=$7,phones=$8,emails=$9,address=$10,contact_pref=$11,roles=$12,owner_user_id=$13,source=$14,private_notes=$15,consent=$16,relationship_status=$17,profile=$18,updated_by=$19,updated_at=now()
         WHERE id=$1 AND org_id=$2 RETURNING *`,
